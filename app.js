@@ -60,18 +60,19 @@ try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec
 const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc]}))}catch(e){}};
 const $=id=>document.getElementById(id);
 function renderTabs(){
- $("tabs").innerHTML=DAYS.map((d,i)=>{const best=Math.max(...SPOTS.map(s=>score(s,d,st.spec).pct));return `<button class="tab" role="tab" id="tab-${d.id}" aria-selected="${i===st.day}" data-i="${i}"><b>${d.name} · ${d.date}</b><span>${d.windShort} · ${d.conf} confidence</span><span>Best spot: ${lvl(best)[0]}</span></button>`}).join("");
- $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{st.day=+b.dataset.i;st.sel=null;render()});
+ $("tabs").innerHTML=DAYS.map((d,i)=>{const best=Math.max(...SPOTS.map(s=>score(s,d,st.spec).pct));return `<button class="tab" role="tab" id="tab-${d.id}" aria-selected="${i===st.day}" data-i="${i}"><b>${d.name}</b><span>${d.date} · ${d.windShort}</span><span>${d.conf} confidence</span><i class="dot" style="background:${lvl(best)[1]}" title="Best spot: ${lvl(best)[0]}"></i></button>`}).join("");
+ $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{st.day=+b.dataset.i;st.sel=null;render();const t=$("tabs").children[st.day];if(t)t.scrollIntoView({inline:"nearest",block:"nearest"})});
 }
 function renderChips(){
- $("spRow").innerHTML='<span class="lbl">Species</span>'+Object.entries(SPECIES).map(([k,v])=>`<button class="chip" id="sp-${k}" aria-pressed="${st.spec===k}" data-k="${k}">${v}</button>`).join("");
- $("acRow").innerHTML='<span class="lbl">Access</span>'+Object.entries(ACCESS).map(([k,v])=>`<button class="chip" id="ac-${k}" aria-pressed="${st.acc.has(k)}" data-k="${k}">${v}</button>`).join("");
+ $("spRow").innerHTML=Object.entries(SPECIES).map(([k,v])=>`<button class="chip" id="sp-${k}" aria-pressed="${st.spec===k}" data-k="${k}">${v}</button>`).join("");
+ $("acRow").innerHTML=Object.entries(ACCESS).map(([k,v])=>`<button class="chip" id="ac-${k}" aria-pressed="${st.acc.has(k)}" data-k="${k}">${v}</button>`).join("");
  $("spRow").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.spec=b.dataset.k;st.sel=null;save();render()});
  $("acRow").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.acc.has(k)?st.acc.delete(k):st.acc.add(k);st.sel=null;save();render()});
 }
 function renderConds(d){
  const c=[["Wind",d.wind],["Air",d.air+" · "+d.sky],["Water temp",d.water],["Bay tide (Rockport)",d.tideBay],["Pass tide (Port A)",d.tidePass],["Moon",d.moon]];
- $("conds").innerHTML=c.map(([k,v])=>`<div class="cond"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+ $("conds").innerHTML=c.map(([k,v],i)=>`<div class="cond${i===0||i===2?"":" x"}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+ $("conds").classList.toggle("collapsed",!st.more);const mb=$("moreBtn");mb.setAttribute("aria-expanded",!!st.more);mb.textContent=st.more?"Hide tides, moon & air temps":"Show tides, moon & air temps";mb.onclick=()=>{st.more=!st.more;renderConds(d)};
  $("window").innerHTML=`<b>${d.windowT}</b><p style="margin:4px 0 0">${d.windowW}</p>`;
 }
 function render(){
@@ -81,7 +82,7 @@ function render(){
  const rankOf=new Map(shown.map((r,i)=>[r.s.id,i+1]));
  $("pins").innerHTML=ranked.slice().reverse().map(r=>{const [,col]=lvl(r.pct);const rk=rankOf.get(r.s.id);return `<g class="pin ${r.ok?"":"dim"} ${st.sel===r.s.id?"sel":""}" data-id="${r.s.id}" transform="translate(${r.s.x},${r.s.y})"><circle r="${rk&&rk<=3?22:18}" fill="${col}"/><text>${rk||""}</text></g>`}).join("");
  $("pins").querySelectorAll(".pin").forEach(g=>g.onclick=()=>{if(g.classList.contains("dim"))return;st.sel=g.dataset.id;render();const el=$("spot-"+st.sel);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"})});
- $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a href="https://www.google.com/maps?q=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Open in Google Maps ↗</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
+ $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
  $("list").querySelectorAll(".spot").forEach(a=>{const f=()=>{st.sel=a.dataset.id;render()};a.onclick=f;a.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
  renderTide(d);
 }
