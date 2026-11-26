@@ -82,7 +82,7 @@ function drawFlows(){
   L.marker([f.lat,f.lon],{icon:arrowIcon(deg,len,"#22d3ee",""),interactive:true,keyboard:false}).bindTooltip(`${f.n}: ${s>0?"incoming":"outgoing"} (est.)`).addTo(flowLayer)}
  const fmt=x=>{const a=x>=12?"PM":"AM";return (x%12||12)+" "+a};
  const tideTxt=(s,thr)=>Math.abs(s)<thr?"slack":s>0?`rising ${s.toFixed(2)} ft/hr`:`falling ${(-s).toFixed(2)} ft/hr`;
- $("hourLbl").innerHTML=`<b>${DAYS[st.day].name} ${fmt(h)}</b> · Wind ${w?`${w.wd} ${w.ws} mph`:"n/a"} · Pass ${tideTxt(sp,0.04)} · Bays ${tideTxt(sb,0.015)}`;
+ $("hourLbl").innerHTML=`<b>${DAYS[st.day].name} ${fmt(h)}</b> · Wind ${w?(w.ws<2?"calm":`${w.wd} ${w.ws} mph`):"n/a"} · Pass ${tideTxt(sp,0.04)} · Bays ${tideTxt(sb,0.015)}`;
 }
 // Habitat outlines as GeoJSON from TPWD / NOAA ArcGIS services, cached on the phone
 async function habGJ(base,off){const env=encodeURIComponent(JSON.stringify({xmin:-97.30,ymin:27.78,xmax:-96.82,ymax:28.24,spatialReference:{wkid:4326}}));let feats=[],o=0;
