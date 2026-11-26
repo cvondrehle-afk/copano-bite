@@ -10,7 +10,7 @@ const fmtT=hm=>{let [h,m]=hm.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h
 const fmtH=x=>{x=((x%24)+24)%24;let h=Math.floor(x),m=Math.round((x-h)*60);if(m===60){h++;m=0}return fmtT(`${h%24}:${m}`)};
 const DIR8={N:"N",NNE:"N",NE:"NE",ENE:"NE",E:"E",ESE:"E",SE:"SE",SSE:"SE",S:"S",SSW:"S",SW:"SW",WSW:"SW",W:"W",WNW:"NW",NW:"NW",NNW:"NW"};
 const NORTH=["N","NE","NW"],SOUTH=["S","SE","SW"];
-async function j(u,ms=12000,tries=2){let last;for(let t=0;t<tries;t++){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);
+async function j(u,ms=9000,tries=2){let last;for(let t=0;t<tries;t++){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(u,{signal:c.signal});clearTimeout(tm);if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){clearTimeout(tm);last=e}}throw last}
 const NWS_FC="https://api.weather.gov/gridpoints/CRP/124,47/forecast";
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
@@ -30,7 +30,7 @@ async function fetchAll(){
  const t0=ymd(new Date()),t6=addDays(t0,6),b=compact(t0),e=compact(t6);
  const N=(q)=>j(`${NOAA}&${q}`);
  const res=await Promise.allSettled([
-  j(NWS_FC,15000).catch(()=>j(`https://api.weather.gov/points/28.10,-97.05`).then(p=>j(p.properties.forecast,15000))),
+  j(NWS_FC,10000,1),
   N(`product=predictions&datum=MLLW&interval=hilo&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
   N(`product=predictions&datum=MLLW&interval=hilo&station=${STN.pass}&begin_date=${b}&end_date=${e}`),
   N(`product=predictions&datum=MLLW&interval=h&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
