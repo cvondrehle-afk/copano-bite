@@ -28,6 +28,7 @@ function initMap(){
  LM.on("overlayadd overlayremove",e=>{if(e.layer===reefLayer)st.lay.reef=e.type==="overlayadd";if(e.layer===grassLayer)st.lay.grass=e.type==="overlayadd";save();renderChips()});
  const FS=L.Control.extend({options:{position:"topleft"},onAdd(){const b=L.DomUtil.create("button","fsbtn");b.type="button";b.title="Full screen";b.setAttribute("aria-label","Full screen map");b.innerHTML="⛶";L.DomEvent.disableClickPropagation(b);b.onclick=toggleFS;return b}});
  LM.addControl(new FS());
+ LM.on("moveend",()=>drawFlows());
  loadHabitatGJ();
  $("hour").addEventListener("input",e=>{mapHour=+e.target.value;drawFlows()});
 }
@@ -74,7 +75,7 @@ function drawFlows(){
  if(!LM||!DAYS.length)return;const h=mapHour??12,i=st.day*24+h;
  windLayer.clearLayers();flowLayer.clearLayers();
  const w=hourlyWind(st.day,h);
- if(w&&CARD[w.wd]!=null){const to=(CARD[w.wd]+180)%360;for(const p of WINDPTS)L.marker(p,{icon:arrowIcon(to,12+w.ws*1.8,"#ffffff",""),interactive:false,keyboard:false}).addTo(windLayer)}
+ if(w&&w.ws>=2&&CARD[w.wd]!=null){const to=(CARD[w.wd]+180)%360,b=LM.getBounds(),pts=[];for(let r=1;r<=4;r++)for(let c=1;c<=3;c++)pts.push([b.getSouth()+(b.getNorth()-b.getSouth())*(r-0.5)/4,b.getWest()+(b.getEast()-b.getWest())*(c-0.5)/3]);for(const p of pts)L.marker(p,{icon:arrowIcon(to,12+w.ws*1.8,"#ffffff",""),interactive:false,keyboard:false}).addTo(windLayer)}
  const sp=slope(TIDE.pass,i),sb=slope(TIDE.bay,i);
  for(const f of FLOW){const s=f.src==="pass"?sp:sb,mag=Math.abs(s);const slack=mag<(f.src==="pass"?0.04:0.015);
   if(slack){L.marker([f.lat,f.lon],{icon:L.divIcon({className:"arw",iconSize:[60,24],iconAnchor:[30,12],html:`<div class="slack">slack</div>`}),interactive:false}).addTo(flowLayer);continue}
