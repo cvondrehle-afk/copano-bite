@@ -95,10 +95,26 @@ function apply(D,stale){
 }
 function fail(msg){$("stamp").textContent="";const bn=$("banner");bn.hidden=false;bn.innerHTML=`Couldn't load the forecast (${msg}). Check your signal. <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>`;$("retry").onclick=()=>{bn.hidden=true;$("stamp").textContent="Loading live data…";init()}}
 async function init(){
+ loadHabitat();
  const cached=lsGet("cbf-data");
  if(cached&&cached.t0===ymd(new Date())){try{apply(cached,false)}catch(e){}}
  try{const D=await fetchAll();if(!D.stale)lsSet("cbf-data",D);apply(D,false)}
  catch(e){try{if(cached)apply(cached,true);else fail(e.message||"network error")}catch(e2){fail(e2.message||String(e2))}}
 }
 window.addEventListener("error",e=>{const s=$("stamp");if(s&&/Loading/.test(s.textContent))fail(e.message)});
+
+// ---- Habitat layers: mapped oyster reefs (TPWD / NOAA Benthic Atlas) and seagrass (NOAA 2012) ----
+const AG="https://services1.arcgis.com/1mtXwieMId59thmg/arcgis/rest/services/";
+const HAB={reef:[AG+"tx_cb04_oysters",AG+"New_Copano",AG+"ShellonMud",AG+"tx_ab04_oysters",AG+"tx_rb04_oysters"],
+ grass:["https://services2.arcgis.com/UgtXcW1Zbkx3cX5o/arcgis/rest/services/NOAA_Texas_Coastal_Seagrass_2012"]};
+const HAB_KEY="cbf-hab-v1";
+function projPath(rings){const kx=Math.cos(28*Math.PI/180);let d="";for(const r of rings){const q=r.map(([lo,la])=>[Math.round((lo+97.30)*kx*2000),Math.round((28.24-la)*2000)]);const v=q.filter((p,i)=>i==0||p[0]!=q[i-1][0]||p[1]!=q[i-1][1]);if(v.length>=3)d+="M"+v.map(p=>p.join(" ")).join("L")+"Z"}return d}
+async function habLayer(base,off){const env=encodeURIComponent(JSON.stringify({xmin:-97.30,ymin:27.78,xmax:-96.82,ymax:28.24,spatialReference:{wkid:4326}}));let d="",o=0;
+ for(let pg=0;pg<10;pg++){const r=await j(`${base}/FeatureServer/0/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=FID&outSR=4326&maxAllowableOffset=${off}&resultOffset=${o}&resultRecordCount=2000&f=json`,20000,1);
+  for(const f of r.features||[])d+=projPath(f.geometry.rings||[]);o+=(r.features||[]).length;if(!r.exceededTransferLimit)break}return d}
+function drawHab(H){const g=$("habitat");if(!g||!H)return;g.innerHTML=`<path class="grass" d="${H.grass}"/><path class="reef" d="${H.reef}"/>`;
+ g.querySelector(".reef").setAttribute("visibility",st.lay.reef?"visible":"hidden");g.querySelector(".grass").setAttribute("visibility",st.lay.grass?"visible":"hidden")}
+async function loadHabitat(){const c=lsGet(HAB_KEY);if(c){drawHab(c);if(Date.now()-c.t<30*864e5)return}
+ try{const reef=(await Promise.all(HAB.reef.map(u=>habLayer(u,0.0003).catch(()=>"")))).join("");const grass=(await Promise.all(HAB.grass.map(u=>habLayer(u,0.0006).catch(()=>"")))).join("");
+  if(!reef&&!grass)return;const H={t:Date.now(),reef,grass};lsSet(HAB_KEY,H);drawHab(H)}catch(e){}}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

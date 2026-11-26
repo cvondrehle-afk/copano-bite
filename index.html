@@ -18,17 +18,17 @@ html,body{margin:0}
 :root{
   --bg:#eef2ef; --panel:#fbfcfa; --ink:#14262b; --muted:#566a6e; --line:#cdd8d6;
   --water:#b9d7d9; --land:#e6dcc8; --shore:#6f7f78; --accent:#0f6e74; --accent-ink:#ffffff;
-  --hot:#c2410c; --good:#b7791f; --fair:#4d7c8a; --slow:#8a9599; --band:rgba(15,110,116,.14); --night:rgba(20,38,43,.07);
+  --reef:#8b5e34; --grass:#5f9e57; --hot:#c2410c; --good:#b7791f; --fair:#4d7c8a; --slow:#8a9599; --band:rgba(15,110,116,.14); --night:rgba(20,38,43,.07);
   --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1a1d; --panel:#162428; --ink:#e4ecea; --muted:#9bb0b2; --line:#2a3d42;
   --water:#1b3a42; --land:#2d3330; --shore:#6d817c; --accent:#4fb3b8; --accent-ink:#0f1a1d;
-  --hot:#f08a4b; --good:#e0b25a; --fair:#7fb0bf; --slow:#7d8b8f; --band:rgba(79,179,184,.18); --night:rgba(0,0,0,.25); color-scheme:dark}}
+  --reef:#c48a52; --grass:#5a9a52; --hot:#f08a4b; --good:#e0b25a; --fair:#7fb0bf; --slow:#7d8b8f; --band:rgba(79,179,184,.18); --night:rgba(0,0,0,.25); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f1a1d; --panel:#162428; --ink:#e4ecea; --muted:#9bb0b2; --line:#2a3d42;
   --water:#1b3a42; --land:#2d3330; --shore:#6d817c; --accent:#4fb3b8; --accent-ink:#0f1a1d;
-  --hot:#f08a4b; --good:#e0b25a; --fair:#7fb0bf; --slow:#7d8b8f; --band:rgba(79,179,184,.18); --night:rgba(0,0,0,.25); color-scheme:dark}
+  --reef:#c48a52; --grass:#5a9a52; --hot:#f08a4b; --good:#e0b25a; --fair:#7fb0bf; --slow:#7d8b8f; --band:rgba(79,179,184,.18); --night:rgba(0,0,0,.25); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 .wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 40px;display:flex;flex-direction:column;gap:16px}
@@ -67,6 +67,11 @@ h2{font-family:var(--display);font-weight:600;font-size:1.35rem;margin:0;letter-
 .pin circle{stroke:var(--panel);stroke-width:2.5;cursor:pointer}
 .pin text{font-family:var(--mono);font-size:18px;font-weight:500;fill:#fff;pointer-events:none;text-anchor:middle;dominant-baseline:central}
 .pin.dim{opacity:.28}
+#habitat .reef{fill:var(--reef);stroke:var(--reef);stroke-width:.4}
+#habitat .grass{fill:var(--grass);opacity:.75}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sw.reef{background:var(--reef)}.sw.grass{background:var(--grass)}
+#map{transition:none}
 .pin.sel circle{stroke:var(--ink);stroke-width:3.5}
 .legend{display:flex;flex-wrap:wrap;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:.75rem;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
@@ -142,6 +147,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div class="filters">
     <div class="row" id="spRow"></div>
     <div class="row" id="acRow"></div>
+    <div class="row" id="regRow"></div>
+    <div class="row" id="layRow"></div>
   </div>
 
   <div class="main">
@@ -157,9 +164,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
         <text class="maplbl" x="600" y="760">Gulf of Mexico</text>
         <text class="maplbl" x="330" y="470" style="font-size:12px;fill:var(--ink);opacity:.55">Rockport</text>
         <text class="maplbl" x="412" y="878" style="font-size:12px;fill:var(--ink);opacity:.55">Port Aransas</text>
+        <g id="habitat"></g>
         <g id="pins"></g>
       </svg>
-      <div class="legend"><span><i style="background:var(--hot)"></i>Hot</span><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--fair)"></i>Fair</span><span><i style="background:var(--slow)"></i>Slow</span><span>Pin numbers match the ranked list. Locations are approximate.</span></div>
+      <div class="legend"><span><i style="background:var(--hot)"></i>Hot</span><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--fair)"></i>Fair</span><span><i style="background:var(--slow)"></i>Slow</span><span><i class="sw reef"></i>Oyster reef (TPWD/NOAA)</span><span><i class="sw grass"></i>Seagrass (NOAA 2012)</span><span id="habNote">Pin numbers match the ranked list.</span></div>
     </div>
     <div class="list" id="list"></div>
   </div>
@@ -199,8 +207,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </div>
 
 
-<script src="app.js?v=4"></script>
-<script src="live.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="live.js?v=6"></script>
 <script>init();</script>
 </body>
 </html>
