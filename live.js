@@ -10,8 +10,12 @@ const fmtT=hm=>{let [h,m]=hm.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h
 const fmtH=x=>{x=((x%24)+24)%24;let h=Math.floor(x),m=Math.round((x-h)*60);if(m===60){h++;m=0}return fmtT(`${h%24}:${m}`)};
 const DIR8={N:"N",NNE:"N",NE:"NE",ENE:"NE",E:"E",ESE:"E",SE:"SE",SSE:"SE",S:"S",SSW:"S",SW:"SW",WSW:"SW",W:"W",WNW:"NW",NW:"NW",NNW:"NW"};
 const NORTH=["N","NE","NW"],SOUTH=["S","SE","SW"];
-async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status+" "+u);return r.json()}
-function tzOffset(dateStr){const p=new Intl.DateTimeFormat("en-US",{timeZone:TZ,timeZoneName:"shortOffset"}).formatToParts(new Date(dateStr+"T18:00:00Z")).find(x=>x.type==="timeZoneName").value;return Number(p.replace("GMT",""))||-6}
+async function j(u,ms=12000,tries=2){let last;for(let t=0;t<tries;t++){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);
+ try{const r=await fetch(u,{signal:c.signal});clearTimeout(tm);if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){clearTimeout(tm);last=e}}throw last}
+const NWS_FC="https://api.weather.gov/gridpoints/CRP/124,47/forecast";
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function tzOffset(dateStr){try{const p=new Intl.DateTimeFormat("en-US",{timeZone:TZ,timeZoneName:"shortOffset"}).formatToParts(new Date(dateStr+"T18:00:00Z")).find(x=>x.type==="timeZoneName").value;return Number(p.replace("GMT",""))||-6}catch(e){const m=+dateStr.slice(5,7);return m>3&&m<11?-5:-6}}
 function sun(dateStr){const d=new Date(dateStr+"T12:00:00Z"),N=Math.round((d-Date.UTC(d.getUTCFullYear(),0,0))/864e5),r=Math.PI/180;
  const dec=23.44*Math.sin(2*Math.PI*(284+N)/365),ha=Math.acos(Math.cos(90.833*r)/(Math.cos(LAT*r)*Math.cos(dec*r))-Math.tan(LAT*r)*Math.tan(dec*r))/r;
  const B=2*Math.PI*(N-81)/364,E=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
@@ -24,26 +28,33 @@ function moon(dateStr){const SYN=29.530588853,age=(((new Date(dateStr+"T18:00:00
 function hiloStr(list,date){return list.filter(p=>p.t.startsWith(date)).map(p=>`${p.type==="H"?"High":"Low"} ${fmtT(p.t.slice(11))}`).join(" · ")||"—"}
 async function fetchAll(){
  const t0=ymd(new Date()),t6=addDays(t0,6),b=compact(t0),e=compact(t6);
- const pts=await j(`https://api.weather.gov/points/28.10,-97.05`);
- const [fc,bayHL,passHL,bayH,passH,wtB,wtP,wtC,wlB]=await Promise.all([
-  j(pts.properties.forecast),
-  j(`${NOAA}&product=predictions&datum=MLLW&interval=hilo&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
-  j(`${NOAA}&product=predictions&datum=MLLW&interval=hilo&station=${STN.pass}&begin_date=${b}&end_date=${e}`),
-  j(`${NOAA}&product=predictions&datum=MLLW&interval=h&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
-  j(`${NOAA}&product=predictions&datum=MLLW&interval=h&station=${STN.pass}&begin_date=${b}&end_date=${e}`),
-  j(`${NOAA}&product=water_temperature&date=latest&station=${STN.bay}`).catch(()=>null),
-  j(`${NOAA}&product=water_temperature&date=latest&station=${STN.pass}`).catch(()=>null),
-  j(`${NOAA}&product=water_temperature&date=latest&station=${STN.copano}`).catch(()=>null),
-  j(`${NOAA}&product=water_level&datum=MLLW&date=latest&station=${STN.bay}`).catch(()=>null)]);
- return {t0,fetched:Date.now(),periods:fc.properties.periods.map(p=>({start:p.startTime,day:p.isDaytime,name:p.name,temp:p.temperature,ws:p.windSpeed,wd:p.windDirection,sky:p.shortForecast})),
-  bayHL:bayHL.predictions,passHL:passHL.predictions,bayH:bayH.predictions.map(p=>+(+p.v).toFixed(2)),passH:passH.predictions.map(p=>+(+p.v).toFixed(2)),
-  wt:{rockport:wtB?.data?.[0]?.v,portA:wtP?.data?.[0]?.v,copano:wtC?.data?.[0]?.v},wl:wlB?.data?.[0]?{t:wlB.data[0].t,v:+wlB.data[0].v}:null};
+ const N=(q)=>j(`${NOAA}&${q}`);
+ const res=await Promise.allSettled([
+  j(NWS_FC,15000).catch(()=>j(`https://api.weather.gov/points/28.10,-97.05`).then(p=>j(p.properties.forecast,15000))),
+  N(`product=predictions&datum=MLLW&interval=hilo&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
+  N(`product=predictions&datum=MLLW&interval=hilo&station=${STN.pass}&begin_date=${b}&end_date=${e}`),
+  N(`product=predictions&datum=MLLW&interval=h&station=${STN.bay}&begin_date=${b}&end_date=${e}`),
+  N(`product=predictions&datum=MLLW&interval=h&station=${STN.pass}&begin_date=${b}&end_date=${e}`),
+  N(`product=water_temperature&date=latest&station=${STN.bay}`),
+  N(`product=water_temperature&date=latest&station=${STN.pass}`),
+  N(`product=water_temperature&date=latest&station=${STN.copano}`),
+  N(`product=water_level&datum=MLLW&date=latest&station=${STN.bay}`)]);
+ const v=i=>res[i].status==="fulfilled"?res[i].value:null;
+ const old=lsGet("cbf-data");const sameRange=old&&old.t0===t0;
+ const tides=[1,2,3,4].map(v);
+ if(tides.some(x=>!x||!x.predictions)){if(sameRange)return {...old,stale:true};throw new Error("NOAA tide service didn't answer")}
+ let periods=v(0)?.properties?.periods?.map(p=>({start:p.startTime,day:p.isDaytime,name:p.name,temp:p.temperature,ws:p.windSpeed,wd:p.windDirection,sky:p.shortForecast}));
+ let nwsStale=false;if(!periods){periods=old?.periods||[];nwsStale=true}
+ return {t0,fetched:Date.now(),nwsStale,periods,
+  bayHL:tides[0].predictions,passHL:tides[1].predictions,bayH:tides[2].predictions.map(p=>+(+p.v).toFixed(2)),passH:tides[3].predictions.map(p=>+(+p.v).toFixed(2)),
+  wt:{rockport:v(5)?.data?.[0]?.v,portA:v(6)?.data?.[0]?.v,copano:v(7)?.data?.[0]?.v},wl:v(8)?.data?.[0]?{t:v(8).data[0].t,v:+v(8).data[0].v}:null};
 }
 function build(D){
  const out=[];const wtTxt=["copano","rockport","portA"].filter(k=>D.wt[k]).map(k=>({copano:"Copano",rockport:"Rockport",portA:"Port A"}[k]+" "+(+D.wt[k]).toFixed(1)+"°")).join(" · ");
  let anomaly="";if(D.wl&&D.wl.t.startsWith(D.t0)){const h=+D.wl.t.slice(11,13);const pred=D.bayH[h];if(pred!=null){const a=D.wl.v-pred;anomaly=Math.abs(a)<0.1?"Bay water is right on the prediction.":a>0?`Bay water is running ${a.toFixed(1)} ft above the prediction, so the flats are easier to reach.`:`Bay water is running ${(-a).toFixed(1)} ft below the prediction. Expect skinny flats and fish pulled into guts and channel edges.`}}
  for(let i=0;i<7;i++){
-  const date=addDays(D.t0,i),ps=D.periods.filter(p=>p.start.startsWith(date));if(!ps.length)continue;
+  const date=addDays(D.t0,i);let ps=D.periods.filter(p=>p.start.startsWith(date));
+  if(!ps.length){if(!D.bayHL.some(p=>p.t.startsWith(date)))continue;ps=[{day:true,temp:null,ws:"? mph",wd:"",sky:"Wind forecast unavailable"}]}
   const dp=ps.find(p=>p.day)||ps[0],np=ps.find(p=>!p.day);
   const nums=(dp.ws.match(/\d+/g)||["0"]).map(Number),windMax=Math.max(...nums),windDir=DIR8[dp.wd]||"N";
   out.push({i,date,dp,np,windMax,windDir});
@@ -66,7 +77,7 @@ function build(D){
   if(k===0&&anomaly)windowW+=" "+anomaly;
   const dObj=new Date(date+"T12:00:00Z");
   return {id:"d"+k,name:k===0?"Today":dObj.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"}),date:dObj.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}),
-   sky:dp.sky,air:`${dp.temp}°${np?" / "+np.temp+"°":""}`,wind:`${dp.wd} ${dp.ws}`,windShort:`${dp.wd} ${windMax} mph`,windDir,windMax,
+   sky:dp.sky,air:dp.temp==null?"—":`${dp.temp}°${np?" / "+np.temp+"°":""}`,wind:`${dp.wd} ${dp.ws}`,windShort:`${dp.wd} ${windMax} mph`,windDir,windMax,
    water:(k===0?"Now: ":"Latest: ")+(wtTxt||"no reading"),tideBay:hiloStr(D.bayHL,date),tidePass:hiloStr(D.passHL,date),moon:m.txt,
    windowT,windowW,cold,cloudy,floBoost:(cold||frontDay)?10:preFront?8:4,win,win2,sun:s,conf:k<=2?"High":k<=4?"Medium":"Low"};
  });
@@ -75,13 +86,19 @@ function apply(D,stale){
  DAYS=build(D);TIDE={bay:D.bayH,pass:D.passH};
  const when=new Date(D.fetched).toLocaleString("en-US",{timeZone:TZ,weekday:"short",hour:"numeric",minute:"2-digit"});
  $("stamp").textContent=`Updated ${when} CT.`;
- const bn=$("banner");if(stale){bn.hidden=false;bn.textContent=`You're offline or a data source didn't answer, so this shows data saved ${when} CT. Pull down or reopen to try again.`}else bn.hidden=true;
+ const bn=$("banner");const msgs=[];
+ if(stale||D.stale)msgs.push(`Couldn't reach NOAA just now, so this shows data saved ${when} CT.`);
+ if(D.nwsStale)msgs.push(D.periods.length?"The weather service didn't answer, so wind is from the last saved forecast.":"The weather service didn't answer, so wind isn't factored in yet.");
+ bn.hidden=!msgs.length;bn.innerHTML=msgs.join(" ")+(msgs.length?' <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>':"");
+ if(msgs.length)$("retry").onclick=()=>{$("stamp").textContent="Loading live data…";init()};
  if(st.day>=DAYS.length)st.day=0;render();
 }
+function fail(msg){$("stamp").textContent="";const bn=$("banner");bn.hidden=false;bn.innerHTML=`Couldn't load the forecast (${msg}). Check your signal. <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>`;$("retry").onclick=()=>{bn.hidden=true;$("stamp").textContent="Loading live data…";init()}}
 async function init(){
- let cached=null;try{cached=JSON.parse(localStorage.getItem("cbf-data")||"null")}catch(e){}
- if(cached&&cached.t0===ymd(new Date()))apply(cached,false);
- try{const D=await fetchAll();try{localStorage.setItem("cbf-data",JSON.stringify(D))}catch(e){}apply(D,false)}
- catch(e){if(cached)apply(cached,true);else{$("stamp").textContent="Couldn't reach NOAA or NWS. Check your connection and reopen the app.";}}
+ const cached=lsGet("cbf-data");
+ if(cached&&cached.t0===ymd(new Date())){try{apply(cached,false)}catch(e){}}
+ try{const D=await fetchAll();if(!D.stale)lsSet("cbf-data",D);apply(D,false)}
+ catch(e){try{if(cached)apply(cached,true);else fail(e.message||"network error")}catch(e2){fail(e2.message||String(e2))}}
 }
+window.addEventListener("error",e=>{const s=$("stamp");if(s&&/Loading/.test(s.textContent))fail(e.message)});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
