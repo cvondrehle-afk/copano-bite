@@ -1,0 +1,14 @@
+{
+  "name": "Copano Bite Forecast",
+  "short_name": "Copano Bite",
+  "description": "Daily fishing forecast for Copano, Aransas and Redfish Bays and Port Aransas.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2ef",
+  "theme_color": "#0f6e74",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
