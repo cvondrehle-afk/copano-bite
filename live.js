@@ -8,7 +8,7 @@ const addDays=(s,n)=>{const d=new Date(s+"T12:00:00Z");d.setUTCDate(d.getUTCDate
 const compact=s=>s.replace(/-/g,"");
 const fmtT=hm=>{let [h,m]=hm.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return `${h}:${String(m).padStart(2,"0")} ${ap}`};
 const fmtH=x=>{x=((x%24)+24)%24;let h=Math.floor(x),m=Math.round((x-h)*60);if(m===60){h++;m=0}return fmtT(`${h%24}:${m}`)};
-const DIR8={N:"N",NNE:"N",NE:"NE",ENE:"NE",E:"E",ESE:"E",SE:"SE",SSE:"SE",S:"S",SSW:"S",SW:"SW",WSW:"SW",W:"W",WNW:"W",NW:"NW",NNW:"NW"};
+const DIR8={N:"N",NNE:"N",NE:"NE",ENE:"NE",E:"E",ESE:"E",SE:"SE",SSE:"SE",S:"S",SSW:"S",SW:"SW",WSW:"SW",W:"W",WNW:"NW",NW:"NW",NNW:"NW"};
 const NORTH=["N","NE","NW"],SOUTH=["S","SE","SW"];
 async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status+" "+u);return r.json()}
 function tzOffset(dateStr){const p=new Intl.DateTimeFormat("en-US",{timeZone:TZ,timeZoneName:"shortOffset"}).formatToParts(new Date(dateStr+"T18:00:00Z")).find(x=>x.type==="timeZoneName").value;return Number(p.replace("GMT",""))||-6}
