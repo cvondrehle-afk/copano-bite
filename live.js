@@ -115,6 +115,6 @@ async function habLayer(base,off){const env=encodeURIComponent(JSON.stringify({x
 function drawHab(H){const g=$("habitat");if(!g||!H)return;g.innerHTML=`<path class="grass" d="${H.grass}"/><path class="reef" d="${H.reef}"/>`;
  g.querySelector(".reef").setAttribute("visibility",st.lay.reef?"visible":"hidden");g.querySelector(".grass").setAttribute("visibility",st.lay.grass?"visible":"hidden")}
 async function loadHabitat(){const c=lsGet(HAB_KEY);if(c){drawHab(c);if(Date.now()-c.t<30*864e5)return}
- try{const reef=(await Promise.all(HAB.reef.map(u=>habLayer(u,0.0003).catch(()=>"")))).join("");const grass=(await Promise.all(HAB.grass.map(u=>habLayer(u,0.0006).catch(()=>"")))).join("");
+ try{const reef=(await Promise.all(HAB.reef.map(u=>habLayer(u,0.0003).catch(()=>"")))).join("");const grass=(await Promise.all(HAB.grass.map(u=>habLayer(u,0.0012).catch(()=>"")))).join("");
   if(!reef&&!grass)return;const H={t:Date.now(),reef,grass};lsSet(HAB_KEY,H);drawHab(H)}catch(e){}}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
