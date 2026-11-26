@@ -38,14 +38,16 @@ async function fetchAll(){
   N(`product=water_temperature&date=latest&station=${STN.bay}`),
   N(`product=water_temperature&date=latest&station=${STN.pass}`),
   N(`product=water_temperature&date=latest&station=${STN.copano}`),
-  N(`product=water_level&datum=MLLW&date=latest&station=${STN.bay}`)]);
+  N(`product=water_level&datum=MLLW&date=latest&station=${STN.bay}`),
+  j(NWS_FC+"/hourly",10000,1)]);
  const v=i=>res[i].status==="fulfilled"?res[i].value:null;
  const old=lsGet("cbf-data");const sameRange=old&&old.t0===t0;
  const tides=[1,2,3,4].map(v);
  if(tides.some(x=>!x||!x.predictions)){if(sameRange)return {...old,stale:true};throw new Error("NOAA tide service didn't answer")}
  let periods=v(0)?.properties?.periods?.map(p=>({start:p.startTime,day:p.isDaytime,name:p.name,temp:p.temperature,ws:p.windSpeed,wd:p.windDirection,sky:p.shortForecast}));
+ const hourly=v(9)?.properties?.periods?.map(p=>[p.startTime.slice(0,13),parseInt(p.windSpeed)||0,p.windDirection])||(sameRange?old.hourly:null)||[];
  let nwsStale=false;if(!periods){periods=old?.periods||[];nwsStale=true}
- return {t0,fetched:Date.now(),nwsStale,periods,
+ return {t0,fetched:Date.now(),nwsStale,periods,hourly,
   bayHL:tides[0].predictions,passHL:tides[1].predictions,bayH:tides[2].predictions.map(p=>+(+p.v).toFixed(2)),passH:tides[3].predictions.map(p=>+(+p.v).toFixed(2)),
   wt:{rockport:v(5)?.data?.[0]?.v,portA:v(6)?.data?.[0]?.v,copano:v(7)?.data?.[0]?.v},wl:v(8)?.data?.[0]?{t:v(8).data[0].t,v:+v(8).data[0].v}:null};
 }
@@ -83,7 +85,7 @@ function build(D){
  });
 }
 function apply(D,stale){
- DAYS=build(D);TIDE={bay:D.bayH,pass:D.passH};
+ DAYS=build(D);TIDE={bay:D.bayH,pass:D.passH};window.HOURLY=D.hourly||[];window.T0=D.t0;
  const when=new Date(D.fetched).toLocaleString("en-US",{timeZone:TZ,weekday:"short",hour:"numeric",minute:"2-digit"});
  $("stamp").textContent=`Updated ${when} CT.`;
  const bn=$("banner");const msgs=[];
@@ -95,7 +97,6 @@ function apply(D,stale){
 }
 function fail(msg){$("stamp").textContent="";const bn=$("banner");bn.hidden=false;bn.innerHTML=`Couldn't load the forecast (${msg}). Check your signal. <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>`;$("retry").onclick=()=>{bn.hidden=true;$("stamp").textContent="Loading live data…";init()}}
 async function init(){
- loadHabitat();
  const cached=lsGet("cbf-data");
  if(cached&&cached.t0===ymd(new Date())){try{apply(cached,false)}catch(e){}}
  try{const D=await fetchAll();if(!D.stale)lsSet("cbf-data",D);apply(D,false)}

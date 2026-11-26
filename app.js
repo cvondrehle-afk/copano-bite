@@ -72,9 +72,9 @@ function score(sp,day,spec){
  return {pct:Math.max(5,Math.min(99,Math.round(s/48*100))),why};
 }
 const lvl=p=>p>=80?["Hot","var(--hot)"]:p>=62?["Good","var(--good)"]:p>=45?["Fair","var(--fair)"]:["Slow","var(--slow)"];
-const st={day:0,spec:"red",acc:new Set(Object.keys(ACCESS)),sel:null,reg:"all",lay:{reef:true,grass:true}};
-try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay=v.lay;if(v.acc&&v.acc.length)st.acc=new Set(v.acc)}}catch(e){}
-const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc],reg:st.reg,lay:st.lay}))}catch(e){}};
+const st={day:0,spec:"red",acc:new Set(Object.keys(ACCESS)),sel:null,reg:"all",lay:{reef:true,grass:true},base:"chart"};
+try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay=v.lay;if(v.base)st.base=v.base;if(v.acc&&v.acc.length)st.acc=new Set(v.acc)}}catch(e){}
+const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc],reg:st.reg,lay:st.lay,base:st.base}))}catch(e){}};
 const $=id=>document.getElementById(id);
 function renderTabs(){
  $("tabs").innerHTML=DAYS.map((d,i)=>{const best=Math.max(...SPOTS.map(s=>score(s,d,st.spec).pct));return `<button class="tab" role="tab" id="tab-${d.id}" aria-selected="${i===st.day}" data-i="${i}"><b>${d.name}</b><span>${d.date} · ${d.windShort}</span><span>${d.conf} confidence</span><i class="dot" style="background:${lvl(best)[1]}" title="Best spot: ${lvl(best)[0]}"></i></button>`}).join("");
@@ -101,11 +101,7 @@ function render(){
  const ranked=SPOTS.map(s=>({s,...score(s,d,st.spec),ok:s.acc.some(a=>st.acc.has(a))&&(st.reg==="all"||s.reg===st.reg)})).sort((a,b)=>b.pct-a.pct);
  const shown=ranked.filter(r=>r.ok);
  const rankOf=new Map(shown.map((r,i)=>[r.s.id,i+1]));
- const vb=REGIONS[st.reg][1],k=+vb.split(" ")[2]/848;$("map").setAttribute("viewBox",vb);
- document.querySelectorAll("#map .maplbl").forEach(t=>{const b=t.dataset.fs||(t.dataset.fs=parseFloat(getComputedStyle(t).fontSize));t.style.fontSize=(b*Math.max(k,0.45))+"px"});
- const hab=$("habitat");if(hab){hab.querySelector(".reef")?.setAttribute("visibility",st.lay.reef?"visible":"hidden");hab.querySelector(".grass")?.setAttribute("visibility",st.lay.grass?"visible":"hidden")}
- $("pins").innerHTML=ranked.slice().reverse().map(r=>{const [,col]=lvl(r.pct);const rk=rankOf.get(r.s.id);return `<g class="pin ${r.ok?"":"dim"} ${st.sel===r.s.id?"sel":""}" data-id="${r.s.id}" transform="translate(${r.s.x},${r.s.y})"><circle r="${(rk&&rk<=3?22:18)*Math.max(k,0.5)}" fill="${col}"/><text style="font-size:${18*Math.max(k,0.5)}px">${rk||""}</text></g>`}).join("");
- $("pins").querySelectorAll(".pin").forEach(g=>g.onclick=()=>{if(g.classList.contains("dim"))return;st.sel=g.dataset.id;render();const el=$("spot-"+st.sel);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"})});
+ if(window.mapRender)mapRender(ranked,rankOf,d);
  $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
  $("list").querySelectorAll(".spot").forEach(a=>{const f=()=>{st.sel=a.dataset.id;render()};a.onclick=f;a.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
  renderTide(d);
