@@ -24,12 +24,14 @@ function initMap(){
  reefLayer=L.layerGroup();grassLayer=L.layerGroup();windLayer=L.layerGroup().addTo(LM);flowLayer=L.layerGroup().addTo(LM);spotLayer=L.layerGroup().addTo(LM);
  if(st.lay.reef)reefLayer.addTo(LM);if(st.lay.grass)grassLayer.addTo(LM);
  const ctl=L.control.layers({"Nautical chart (depths)":chart,"Satellite":sat},{"Oyster reefs":reefLayer,"Seagrass":grassLayer,"Wind arrows":windLayer,"Tide flow":flowLayer},{collapsed:true,position:"topright"}).addTo(LM);
+ window.__placeCtl=ctl;
  LM.on("baselayerchange",e=>{st.base=e.layer===sat?"sat":"chart";save()});
- LM.on("overlayadd overlayremove",e=>{if(e.layer===reefLayer)st.lay.reef=e.type==="overlayadd";if(e.layer===grassLayer)st.lay.grass=e.type==="overlayadd";save();renderChips()});
+ LM.on("overlayadd overlayremove",e=>{if(e.layer===reefLayer)st.lay.reef=e.type==="overlayadd";if(e.layer===grassLayer)st.lay.grass=e.type==="overlayadd";if(e.layer===placeLayer)st.lay.places=e.type==="overlayadd";save();renderChips()});
  const FS=L.Control.extend({options:{position:"topleft"},onAdd(){const b=L.DomUtil.create("button","fsbtn");b.type="button";b.title="Full screen";b.setAttribute("aria-label","Full screen map");b.innerHTML="⛶";L.DomEvent.disableClickPropagation(b);b.onclick=toggleFS;return b}});
  LM.addControl(new FS());
  LM.on("moveend",()=>drawFlows());
  loadHabitatGJ();
+ homeHooks();loadPlaces();
  $("hour").addEventListener("input",e=>{mapHour=+e.target.value;drawFlows()});
 }
 function toggleFS(){

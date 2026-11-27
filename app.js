@@ -82,8 +82,8 @@ function score(sp,day,spec){
 }
 const lvl=p=>p>=80?["Hot","var(--hot)"]:p>=62?["Good","var(--good)"]:p>=45?["Fair","var(--fair)"]:["Slow","var(--slow)"];
 const st={day:0,spec:"red",acc:new Set(Object.keys(ACCESS)),sel:null,reg:"all",lay:{reef:true,grass:true},base:"chart"};
-try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay=v.lay;if(v.base)st.base=v.base;if(v.acc&&v.acc.length)st.acc=new Set(v.acc)}}catch(e){}
-const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc],reg:st.reg,lay:st.lay,base:st.base}))}catch(e){}};
+try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay=v.lay;if(v.base)st.base=v.base;if(v.acc&&v.acc.length)st.acc=new Set(v.acc);if(v.home)st.home=v.home}}catch(e){}
+const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc],reg:st.reg,lay:st.lay,base:st.base,home:st.home||null}))}catch(e){}};
 const $=id=>document.getElementById(id);
 function renderTabs(){
  $("tabs").innerHTML=DAYS.map((d,i)=>{const best=Math.max(...SPOTS.map(s=>score(s,d,st.spec).pct));return `<button class="tab" role="tab" id="tab-${d.id}" aria-selected="${i===st.day}" data-i="${i}"><b>${d.name}</b><span>${d.date} · ${d.windShort}</span><span>${d.conf} confidence</span><i class="dot" style="background:${lvl(best)[1]}" title="Best spot: ${lvl(best)[0]}"></i></button>`}).join("");
@@ -110,11 +110,13 @@ function render(){
  const ranked=SPOTS.map(s=>({s,...score(s,d,st.spec),ok:s.acc.some(a=>st.acc.has(a))&&(st.reg==="all"||s.reg===st.reg)})).sort((a,b)=>b.pct-a.pct);
  const shown=ranked.filter(r=>r.ok);
  const rankOf=new Map(shown.map((r,i)=>[r.s.id,i+1]));
+ window.LAST={ranked,shown,d};
  if(window.mapRender)mapRender(ranked,rankOf,d);
  $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+(regClosed(st.spec,d.iso)?`<div class="closedbar">Flounder season is closed (Nov 1 – Dec 14). Spots are ranked for catch and release only.</div>`:"")+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p class="reg ${regClosed(st.spec,d.iso)?"closed":""}"><span class="k">Keep:</span> ${regClosed(st.spec,d.iso)?REGS[st.spec].closedTxt:REGS[st.spec].txt+"."} ${REGS[st.spec].tag}</p><p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
  $("list").querySelectorAll(".spot").forEach(a=>{const f=()=>{st.sel=a.dataset.id;render()};a.onclick=f;a.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
  renderTide(d);
  renderRegs(d);
+ if(window.renderGuide)renderGuide();
 }
 function renderRegs(d){const el=$("regs");if(!el)return;el.innerHTML=Object.entries(REGS).map(([k,r])=>`<tr class="${regClosed(k,d.iso)?"closed":""}"><th>${SPECIES[k]}</th><td>${regClosed(k,d.iso)?"<b>Closed</b> · catch &amp; release":r.txt}</td></tr>`).join("")+OTHER_REGS.map(([n,t])=>`<tr><th>${n}</th><td>${t}</td></tr>`).join("")}
 function renderTide(d){

@@ -158,6 +158,15 @@ body.noscroll{overflow:hidden}
 .regt tr+tr{border-top:1px solid var(--line)}
 .regt tr.closed td,.reg.closed{color:var(--hot);font-weight:600}
 .closedbar{background:var(--panel);border:1px solid var(--hot);color:var(--hot);border-radius:10px;padding:8px 12px;font-size:.88rem;font-weight:600}
+.pw{background:none;border:0}
+.pi{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;line-height:1;background:#fff;border:2px solid #0f6e74;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pi.shop{border-color:#c2410c}.pi.pad{border-color:#7c3aed}.pi.acc{border-color:#0369a1}.pi.home{width:30px;height:30px;font-size:17px;border-color:#111;border-width:3px}
+.today{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.today h2{margin:0}.plan{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}.kv{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.linkish{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+.guide{display:flex;flex-direction:column;gap:8px}.guide details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
+.guide summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:24px}.guide details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.guide ul,.guide ol{margin:0 0 12px;padding-left:20px}.guide li{margin:3px 0}
 </style>
 
 </head>
@@ -173,6 +182,7 @@ body.noscroll{overflow:hidden}
   <div class="conds" id="conds"></div>
   <button class="more" id="moreBtn" type="button" aria-expanded="false">Show tides, moon &amp; air temps</button>
   <div class="window" id="window"></div>
+  <section class="today" id="today"></section>
 
   <div class="filters">
     <div class="row" id="spRow"></div>
@@ -189,7 +199,7 @@ body.noscroll{overflow:hidden}
         <input type="range" id="hour" min="0" max="23" step="1" value="12">
         <div id="hourLbl" class="hourLbl">Loading conditions…</div>
       </div>
-      <div class="legend"><span><i style="background:var(--hot)"></i>Hot</span><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--fair)"></i>Fair</span><span><i style="background:var(--slow)"></i>Slow</span><span><i class="sw reef"></i>Oyster reef (TPWD/NOAA)</span><span><i class="sw grass"></i>Seagrass (NOAA 2012)</span><span><i class="sw" style="background:#fff;border:1px solid var(--line)"></i>Wind (blowing toward)</span><span><i class="sw" style="background:#22d3ee"></i>Tide flow (estimated)</span><span>Pinch to zoom · ⛶ for full screen · ☰ top-right switches chart/satellite</span></div>
+      <div class="legend"><span><i style="background:var(--hot)"></i>Hot</span><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--fair)"></i>Fair</span><span><i style="background:var(--slow)"></i>Slow</span><span><i class="sw reef"></i>Oyster reef (TPWD/NOAA)</span><span><i class="sw grass"></i>Seagrass (NOAA 2012)</span><span><i class="sw" style="background:#fff;border:1px solid var(--line)"></i>Wind (blowing toward)</span><span><i class="sw" style="background:#22d3ee"></i>Tide flow (estimated)</span><span>⛵ ramp · ⚓ pier · 🎣 shore access · 🛶 paddling trail · 🦐 bait shop · 🏠 home (long-press to set)</span><span>Pinch to zoom · ⛶ for full screen · ☰ top-right switches chart/satellite</span></div>
     </div>
     <div class="list" id="list"></div>
   </div>
@@ -211,6 +221,11 @@ body.noscroll{overflow:hidden}
       </ul>
     </div>
     <div class="note">
+      <h3>Water &amp; advisories</h3>
+      <div id="water"><p class="k">Checking river gauges and NWS bay advisories…</p></div>
+      <p class="k">Weekly fishing reports: TPWD has paused its coastal reports for now. For recent catches, call a bait shop on the map. They know what's biting this week.</p>
+    </div>
+    <div class="note">
       <h3>How spots are scored</h3>
       <ul>
         <li>Each spot gets a late-November rating per species from its habitat (grass, reef, mud, channel, pass).</li>
@@ -223,17 +238,68 @@ body.noscroll{overflow:hidden}
       <ul>
         <li>In Redfish Bay, don't run a prop through the grass. Pole, drift or idle in the channels.</li>
         <li>Whooping cranes winter around St. Charles Bay and the refuge. Give them room.</li>
-        <li>Another front arrives Sunday with WNW winds. Check the NWS marine forecast before crossing open bay.</li>
+        <li>Check the NWS marine forecast before crossing open bay. A north wind after a front builds a steep chop on Copano and Aransas in minutes.</li>
+        <li>Wading: shuffle your feet so stingrays swim off, and wear wading boots. Oyster shell cuts infect easily.</li>
       </ul>
     </div>
   </div>
+  <section class="guide" id="guide">
+    <h2>Renter guide</h2>
+    <details><summary>Rigs: what to tie on</summary>
+      <ul>
+        <li><b>Popping cork</b> (reds, trout): cork, then 18–30" of 20 lb fluorocarbon leader, then a 1/0 kahle or circle hook with live or dead shrimp. Pop it hard every few seconds. The noise sounds like feeding fish. Set the depth so the bait rides just over the grass or shell.</li>
+        <li><b>Carolina rig</b> (flounder, drum, reds): 1/4–1/2 oz egg sinker on the main line, a bead, a swivel, then 18" of leader and a 1/0–2/0 circle hook. Drag it slowly along channel edges. Use a mud minnow or finger mullet for flounder, shrimp or crab for drum.</li>
+        <li><b>Jighead and soft plastic</b> (trout, reds, flounder): 1/8 oz in skinny water, 1/4 oz in wind or current. Use a 3–4" paddletail or shad tail. Hop it twice and let it fall. Most bites come on the fall.</li>
+        <li><b>Fish-finder rig</b> (bull reds and big drum at the jetty or pier): a sliding pyramid sinker of 2–4 oz, a swivel, 24" of 40 lb leader and a 5/0–7/0 circle hook with cut mullet or half a crab. Leave the rod in a holder and let the fish load it. Don't jerk with a circle hook. Just reel.</li>
+        <li><b>Sheepshead rig</b>: a split shot or small egg sinker right above a #1 to 1/0 short-shank hook, fished straight down against pilings. Use a fiddler crab or a piece of shrimp. Set the hook on the first tap. They steal bait fast.</li>
+      </ul>
+    </details>
+    <details><summary>Three knots that cover everything</summary>
+      <ol>
+        <li><b>Improved clinch</b> (hook or swivel to mono): pass the line through the eye, wrap it around itself 5–7 times, go back through the small loop by the eye, then through the big loop you just made. Wet it and pull it tight.</li>
+        <li><b>Palomar</b> (braid to a hook or jig): double 6" of line and pass the loop through the eye. Tie a loose overhand knot, pass the hook through the loop, wet it and pull it snug. This is the strongest simple knot for braid.</li>
+        <li><b>Double uni</b> (braid main line to fluorocarbon leader): overlap the two lines. With each one, make a loop and wrap 4–6 times around both lines, then cinch. Pull the two knots together.</li>
+      </ol>
+    </details>
+    <details><summary>Fish ID: what did I catch?</summary>
+      <ul>
+        <li><b>Redfish (red drum)</b>: copper-bronze body, one or more black spots near the tail, no chin barbels. Keep 20–28".</li>
+        <li><b>Speckled trout (spotted seatrout)</b>: silver-grey with black spots on the back, dorsal fin and tail. Two large canine teeth up front. Soft mouth, so play it gently. Keep 15–20".</li>
+        <li><b>Black drum</b>: grey to black, tall arched back, and whisker-like barbels under the chin. Young ones have 4–5 dark vertical bars. Keep 14–30".</li>
+        <li><b>Sheepshead</b>: 5–6 bold black vertical bars on silver, with human-like teeth. Don't confuse it with a young black drum, which has chin barbels. Keep 15" or longer.</li>
+        <li><b>Flounder</b>: flat, both eyes on the brown top side, with a white underside. Closed Nov 1 – Dec 14.</li>
+        <li><b>Hardhead and gafftop catfish</b>: release them carefully. The dorsal and side spines cause a painful sting. Hold the fish from behind the spines, or use pliers.</li>
+        <li><b>Stingray</b>: cut the line close to the hook. Never grab it near the tail.</li>
+      </ul>
+    </details>
+    <details><summary>Keeping, releasing, cleaning</summary>
+      <ul>
+        <li>Measure right away. Close the mouth, pinch the tail and lay the fish flat on a ruler. Measure from snout tip to tail tip.</li>
+        <li>For keepers, put them on ice immediately in an ice slurry with a little bay water. That keeps fillets firm.</li>
+        <li>For release, wet your hands, support the belly, and use pliers to back the hook out. Hold the fish upright in the water until it swims off. Big reds and trout over 28" should be photographed in the water and released fast.</li>
+        <li>To fillet, cut behind the gill plate down to the backbone, then turn the blade and run it along the backbone to the tail. Leave the skin on and flip the fillet. Then cut skin side down, sawing the blade along the skin. Cut out the dark red bloodline on reds and drum. It tastes strong.</li>
+        <li>Texas rule: fish with a length limit must stay whole enough to identify and measure (head and tail on) until you reach your final destination, such as the house. So clean them at the house, not on the boat.</li>
+      </ul>
+    </details>
+    <details><summary>Cooking: easy and good</summary>
+      <ul>
+        <li><b>Redfish "on the half shell"</b>: leave the scales and skin on the fillet. Season it with butter, garlic, lemon and Cajun seasoning. Grill it scale side down over medium heat for 12–15 minutes, with no flipping. Spoon the meat off the skin.</li>
+        <li><b>Fried trout or sheepshead</b>: cut the fillets into strips. Dip them in egg and milk, then in seasoned cornmeal. Fry at 350°F for 2–3 minutes until golden. Trout is best eaten the same day.</li>
+        <li><b>Black drum</b>: fish under about 24" are excellent. Blacken them in a very hot cast iron pan for 2–3 minutes a side. Fish over 30" are coarse and often have worms, so release them.</li>
+        <li><b>Flounder</b> (when it's open): bake it whole or as fillets at 400°F with butter, lemon and a crab stuffing for about 15 minutes.</li>
+        <li>Food safety: cook fish to 145°F, until it flakes. Get fillets into the fridge within 2 hours of cleaning.</li>
+      </ul>
+    </details>
+  </section>
 </div>
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=11"></script>
-<script src="live.js?v=11"></script>
-<script src="map.js?v=10"></script>
-<script>init();</script>
+<script src="app.js?v=12"></script>
+<script src="live.js?v=12"></script>
+<script src="map.js?v=12"></script>
+<script src="places.js?v=12"></script>
+<script src="guide.js?v=12"></script>
+<script>init();loadWater();</script>
 </body>
 </html>

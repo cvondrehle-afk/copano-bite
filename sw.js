@@ -1,5 +1,5 @@
 // App shell is network-first; map tiles and Leaflet are cached as you browse so viewed areas work offline.
-const CACHE="copano-bite-v8",TILES="copano-tiles-v1";
+const CACHE="copano-bite-v9",TILES="copano-tiles-v1";
 const SHELL=["./","index.html","manifest.json","icon-192.png","icon-512.png"];
 const TILE_HOSTS=["server.arcgisonline.com","gis.charttools.noaa.gov","cdnjs.cloudflare.com"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));self.skipWaiting()});
