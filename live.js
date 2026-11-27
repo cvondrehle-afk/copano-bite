@@ -78,7 +78,7 @@ function build(D){
   else {win=[s[0],s[0]+3];windowT="Best window: first three hours of light";windowW="There's no strong tide change in daylight, so the low-light bite early is your best shot.";}
   if(k===0&&anomaly)windowW+=" "+anomaly;
   const dObj=new Date(date+"T12:00:00Z");
-  return {id:"d"+k,name:k===0?"Today":dObj.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"}),date:dObj.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}),
+  return {id:"d"+k,iso:date,name:k===0?"Today":dObj.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"}),date:dObj.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}),
    sky:dp.sky,air:dp.temp==null?"—":`${dp.temp}°${np?" / "+np.temp+"°":""}`,wind:`${dp.wd} ${dp.ws}`,windShort:`${dp.wd} ${windMax} mph`,windDir,windMax,
    water:(k===0?"Now: ":"Latest: ")+(wtTxt||"no reading"),tideBay:hiloStr(D.bayHL,date),tidePass:hiloStr(D.passHL,date),moon:m.txt,
    windowT,windowW,cold,cloudy,floBoost:(cold||frontDay)?10:preFront?8:4,win,win2,sun:s,conf:k<=2?"High":k<=4?"Medium":"Low"};

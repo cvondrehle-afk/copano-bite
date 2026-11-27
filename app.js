@@ -1,5 +1,14 @@
 
 const SPECIES={red:"Redfish",trout:"Speckled trout",flo:"Flounder",drum:"Black drum",shp:"Sheepshead"};
+// TPWD Outdoor Annual, valid Sep 1, 2026 - Aug 31, 2027. Verified 2026-11-26 from tpwd.texas.gov bag & length limit pages.
+const REGS={
+ red:{bag:3,min:20,max:28,txt:"3 per day · 20–28 in slot",tag:"One over 28 in per license year with your Red Drum Tag, plus one with a Bonus Red Drum Tag."},
+ trout:{bag:3,min:15,max:20,txt:"3 per day · 15–20 in slot",tag:"One over 28 in per license year with a Spotted Seatrout Tag, plus one with a Bonus tag."},
+ flo:{bag:5,min:15,max:null,txt:"5 per day · 15 in minimum",tag:"Possession limit equals the daily bag.",closed:[[11,1],[12,14]],closedTxt:"Season closed Nov 1 – Dec 14. Release every flounder."},
+ drum:{bag:5,min:14,max:30,txt:"5 per day · 14–30 in slot",tag:"You may keep one over 52 in per day, and it counts in your bag."},
+ shp:{bag:5,min:15,max:null,txt:"5 per day · 15 in minimum",tag:""}};
+const OTHER_REGS=[["Tripletail","3 per day · 17 in minimum"],["Spanish mackerel","15 per day · 14 in minimum"],["Gafftopsail catfish","No bag limit · 14 in minimum"],["Mullet (bait)","No mullet over 12 in from Oct through Jan"]];
+function regClosed(spec,iso){const r=REGS[spec];if(!r||!r.closed||!iso)return false;const m=+iso.slice(5,7),d=+iso.slice(8,10),v=m*100+d,[a,b]=r.closed;return v>=a[0]*100+a[1]&&v<=b[0]*100+b[1]}
 const ACCESS={boat:"Bay boat",air:"Airboat / shallow",wade:"Wade / kayak",pier:"Pier / shore"};
 const ALL=["N","NE","E","SE","S","SW","W","NW"];
 const REGIONS={all:["All areas","0 0 848 920"],copano:["Copano Bay","100 60 440 360"],aransas:["Aransas & St. Charles","400 40 448 560"],south:["Redfish Bay & Port A","200 560 360 360"]};
@@ -81,7 +90,7 @@ function renderTabs(){
  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{st.day=+b.dataset.i;st.sel=null;render();const t=$("tabs").children[st.day];if(t)t.scrollIntoView({inline:"nearest",block:"nearest"})});
 }
 function renderChips(){
- $("spRow").innerHTML=Object.entries(SPECIES).map(([k,v])=>`<button class="chip" id="sp-${k}" aria-pressed="${st.spec===k}" data-k="${k}">${v}</button>`).join("");
+ $("spRow").innerHTML=Object.entries(SPECIES).map(([k,v])=>`<button class="chip" id="sp-${k}" aria-pressed="${st.spec===k}" data-k="${k}">${v}${DAYS[st.day]&&regClosed(k,DAYS[st.day].iso)?" · closed":""}</button>`).join("");
  $("acRow").innerHTML=Object.entries(ACCESS).map(([k,v])=>`<button class="chip" id="ac-${k}" aria-pressed="${st.acc.has(k)}" data-k="${k}">${v}</button>`).join("");
  $("regRow").innerHTML=Object.entries(REGIONS).map(([k,v])=>`<button class="chip" id="rg-${k}" aria-pressed="${st.reg===k}" data-k="${k}">${v[0]}</button>`).join("");
  $("layRow").innerHTML=`<button class="chip" id="ly-reef" aria-pressed="${st.lay.reef}" data-k="reef"><i class="sw reef"></i>Oyster reefs</button><button class="chip" id="ly-grass" aria-pressed="${st.lay.grass}" data-k="grass"><i class="sw grass"></i>Seagrass</button>`;
@@ -102,10 +111,12 @@ function render(){
  const shown=ranked.filter(r=>r.ok);
  const rankOf=new Map(shown.map((r,i)=>[r.s.id,i+1]));
  if(window.mapRender)mapRender(ranked,rankOf,d);
- $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
+ $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+(regClosed(st.spec,d.iso)?`<div class="closedbar">Flounder season is closed (Nov 1 – Dec 14). Spots are ranked for catch and release only.</div>`:"")+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p class="reg ${regClosed(st.spec,d.iso)?"closed":""}"><span class="k">Keep:</span> ${regClosed(st.spec,d.iso)?REGS[st.spec].closedTxt:REGS[st.spec].txt+"."} ${REGS[st.spec].tag}</p><p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
  $("list").querySelectorAll(".spot").forEach(a=>{const f=()=>{st.sel=a.dataset.id;render()};a.onclick=f;a.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
  renderTide(d);
+ renderRegs(d);
 }
+function renderRegs(d){const el=$("regs");if(!el)return;el.innerHTML=Object.entries(REGS).map(([k,r])=>`<tr class="${regClosed(k,d.iso)?"closed":""}"><th>${SPECIES[k]}</th><td>${regClosed(k,d.iso)?"<b>Closed</b> · catch &amp; release":r.txt}</td></tr>`).join("")+OTHER_REGS.map(([n,t])=>`<tr><th>${n}</th><td>${t}</td></tr>`).join("")}
 function renderTide(d){
  const off=st.day*24,bay=TIDE.bay.slice(off,off+24),pass=TIDE.pass.slice(off,off+24);
  const W=720,H=200,l=34,r=10,t=10,b=24,lo=-0.5,hi=1.5;
