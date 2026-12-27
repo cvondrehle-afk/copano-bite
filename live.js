@@ -39,7 +39,10 @@ async function fetchAll(){
   N(`product=water_temperature&date=latest&station=${STN.pass}`),
   N(`product=water_temperature&date=latest&station=${STN.copano}`),
   N(`product=water_level&datum=MLLW&date=latest&station=${STN.bay}`),
-  j(NWS_FC+"/hourly",10000,1)]);
+  j(NWS_FC+"/hourly",10000,1),
+  N(`product=water_level&datum=MLLW&station=${STN.bay}&begin_date=${compact(addDays(t0,-7))}&end_date=${b}`),
+  N(`product=water_level&datum=MLLW&date=latest&station=${STN.copano}`),
+  N(`product=water_level&datum=MLLW&date=latest&station=${STN.pass}`)]);
  const v=i=>res[i].status==="fulfilled"?res[i].value:null;
  const old=lsGet("cbf-data");const sameRange=old&&old.t0===t0;
  const tides=[1,2,3,4].map(v);
@@ -49,11 +52,15 @@ async function fetchAll(){
  let nwsStale=false;if(!periods){periods=old?.periods||[];nwsStale=true}
  return {t0,fetched:Date.now(),nwsStale,periods,hourly,
   bayHL:tides[0].predictions,passHL:tides[1].predictions,bayH:tides[2].predictions.map(p=>+(+p.v).toFixed(2)),passH:tides[3].predictions.map(p=>+(+p.v).toFixed(2)),
-  wt:{rockport:v(5)?.data?.[0]?.v,portA:v(6)?.data?.[0]?.v,copano:v(7)?.data?.[0]?.v},wl:v(8)?.data?.[0]?{t:v(8).data[0].t,v:+v(8).data[0].v}:null};
+  wt:{rockport:v(5)?.data?.[0]?.v,portA:v(6)?.data?.[0]?.v,copano:v(7)?.data?.[0]?.v},lv:{bay:reading(v(8)),copano:reading(v(11)),pass:reading(v(12))},wk:weekStats(v(10))};
 }
+const reading=r=>{const x=r?.data?.[0];return x&&x.v!==""&&isFinite(x.v)?{t:x.t,v:+x.v}:null};
+function weekStats(r){const a=(r?.data||[]).filter(x=>x.v!==""&&isFinite(x.v));if(a.length<800)return null;
+ return {mean:+(a.reduce((s,x)=>s+ +x.v,0)/a.length).toFixed(2),ago6:+a[a.length-61].v}}
 function build(D){
  const out=[];const wtTxt=["copano","rockport","portA"].filter(k=>D.wt[k]).map(k=>({copano:"Copano",rockport:"Rockport",portA:"Port A"}[k]+" "+(+D.wt[k]).toFixed(1)+"°")).join(" · ");
- let anomaly="";if(D.wl&&D.wl.t.startsWith(D.t0)){const h=+D.wl.t.slice(11,13);const pred=D.bayH[h];if(pred!=null){const a=D.wl.v-pred;anomaly=Math.abs(a)<0.1?"Bay water is right on the prediction.":a>0?`Bay water is running ${a.toFixed(1)} ft above the prediction, so the flats are easier to reach.`:`Bay water is running ${(-a).toFixed(1)} ft below the prediction. Expect skinny flats and fish pulled into guts and channel edges.`}}
+ let anomaly="";LEVEL=buildLevel(D);const lt=levelTxt();
+ if(lt)anomaly=lt.low?`The bay is ${lt.txt}. Expect skinny flats and fish pulled into guts and channel edges.`:lt.high?`The bay is ${lt.txt}, so the flats are easier to reach.`:"";
  for(let i=0;i<7;i++){
   const date=addDays(D.t0,i);let ps=D.periods.filter(p=>p.start.startsWith(date));
   if(!ps.length){if(!D.bayHL.some(p=>p.t.startsWith(date)))continue;ps=[{day:true,temp:null,ws:"? mph",wd:"",sky:"Wind forecast unavailable"}]}
@@ -85,7 +92,7 @@ function build(D){
  });
 }
 function apply(D,stale){
- DAYS=build(D);TIDE={bay:D.bayH,pass:D.passH};window.HOURLY=D.hourly||[];window.T0=D.t0;
+ TIDE={bay:D.bayH,pass:D.passH};DAYS=build(D);window.HOURLY=D.hourly||[];window.T0=D.t0;
  const when=new Date(D.fetched).toLocaleString("en-US",{timeZone:TZ,weekday:"short",hour:"numeric",minute:"2-digit"});
  $("stamp").textContent=`Updated ${when} CT.`;
  const bn=$("banner");const msgs=[];
@@ -94,6 +101,7 @@ function apply(D,stale){
  bn.hidden=!msgs.length;bn.innerHTML=msgs.join(" ")+(msgs.length?' <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>':"");
  if(msgs.length)$("retry").onclick=()=>{$("stamp").textContent="Loading live data…";init()};
  if(st.day>=DAYS.length)st.day=0;render();
+ if(window.onForecast)onForecast(D);
 }
 function fail(msg){$("stamp").textContent="";const bn=$("banner");bn.hidden=false;bn.innerHTML=`Couldn't load the forecast (${msg}). Check your signal. <button type="button" class="chip" id="retry" style="min-height:32px;padding:4px 12px;margin-left:6px">Try again</button>`;$("retry").onclick=()=>{bn.hidden=true;$("stamp").textContent="Loading live data…";init()}}
 async function init(){

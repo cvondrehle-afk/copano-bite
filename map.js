@@ -23,15 +23,16 @@ function initMap(){
  (st.base==="sat"?sat:chart).addTo(LM);
  reefLayer=L.layerGroup();grassLayer=L.layerGroup();windLayer=L.layerGroup().addTo(LM);flowLayer=L.layerGroup().addTo(LM);spotLayer=L.layerGroup().addTo(LM);
  if(st.lay.reef)reefLayer.addTo(LM);if(st.lay.grass)grassLayer.addTo(LM);
- const ctl=L.control.layers({"Nautical chart (depths)":chart,"Satellite":sat},{"Oyster reefs":reefLayer,"Seagrass":grassLayer,"Wind arrows":windLayer,"Tide flow":flowLayer},{collapsed:true,position:"topright"}).addTo(LM);
+ initDepth();
+ const ctl=L.control.layers({"Nautical chart":chart,"Satellite":sat},{"Depth (ft)":depthLayer,"Oyster reefs":reefLayer,"Seagrass":grassLayer,"Wind arrows":windLayer,"Tide flow":flowLayer},{collapsed:true,position:"topright"}).addTo(LM);
  window.__placeCtl=ctl;
- LM.on("baselayerchange",e=>{st.base=e.layer===sat?"sat":"chart";save()});
- LM.on("overlayadd overlayremove",e=>{if(e.layer===reefLayer)st.lay.reef=e.type==="overlayadd";if(e.layer===grassLayer)st.lay.grass=e.type==="overlayadd";if(e.layer===placeLayer)st.lay.places=e.type==="overlayadd";save();renderChips()});
+ LM.on("baselayerchange",e=>{st.base=e.layer===sat?"sat":"chart";depthOpacity();save()});
+ LM.on("overlayadd overlayremove",e=>{if(e.layer===reefLayer)st.lay.reef=e.type==="overlayadd";if(e.layer===grassLayer)st.lay.grass=e.type==="overlayadd";if(e.layer===depthLayer){st.lay.depth=e.type==="overlayadd";drawDepth()}if(e.layer===placeLayer)st.lay.places=e.type==="overlayadd";save();renderChips()});
  const FS=L.Control.extend({options:{position:"topleft"},onAdd(){const b=L.DomUtil.create("button","fsbtn");b.type="button";b.title="Full screen";b.setAttribute("aria-label","Full screen map");b.innerHTML="⛶";L.DomEvent.disableClickPropagation(b);b.onclick=toggleFS;return b}});
  LM.addControl(new FS());
  LM.on("moveend",()=>drawFlows());
  loadHabitatGJ();
- homeHooks();loadPlaces();
+ homeHooks();loadPlaces();drawCatches();
  $("hour").addEventListener("input",e=>{mapHour=+e.target.value;drawFlows()});
 }
 function toggleFS(){
@@ -47,6 +48,7 @@ function mapRender(ranked,rankOf,d){
  if(lastReg!==st.reg){LM.fitBounds(BOUNDS[st.reg]);lastReg=st.reg}
  if(st.lay.reef!==LM.hasLayer(reefLayer))st.lay.reef?reefLayer.addTo(LM):LM.removeLayer(reefLayer);
  if(st.lay.grass!==LM.hasLayer(grassLayer))st.lay.grass?grassLayer.addTo(LM):LM.removeLayer(grassLayer);
+ if(st.lay.depth!==LM.hasLayer(depthLayer))st.lay.depth?depthLayer.addTo(LM):LM.removeLayer(depthLayer);
  spotLayer.clearLayers();
  for(const r of ranked.slice().reverse()){
   const [lab,col]=lvl(r.pct),rk=rankOf.get(r.s.id),sel=st.sel===r.s.id;
@@ -75,7 +77,7 @@ function hourlyWind(dayIdx,h){
 function slope(arr,i){const a=arr[Math.max(0,i-1)],b=arr[Math.min(arr.length-1,i+1)];return a==null||b==null?0:(b-a)/2}
 function drawFlows(){
  if(!LM||!DAYS.length)return;const h=mapHour??12,i=st.day*24+h;
- windLayer.clearLayers();flowLayer.clearLayers();
+ windLayer.clearLayers();flowLayer.clearLayers();drawDepth();
  const w=hourlyWind(st.day,h);
  if(w&&w.ws>=2&&CARD[w.wd]!=null){const to=(CARD[w.wd]+180)%360,b=LM.getBounds(),pts=[];for(let r=1;r<=4;r++)for(let c=1;c<=3;c++)pts.push([b.getSouth()+(b.getNorth()-b.getSouth())*(r-0.5)/4,b.getWest()+(b.getEast()-b.getWest())*(c-0.5)/3]);for(const p of pts)L.marker(p,{icon:arrowIcon(to,12+w.ws*1.8,"#ffffff",""),interactive:false,keyboard:false}).addTo(windLayer)}
  const sp=slope(TIDE.pass,i),sb=slope(TIDE.bay,i);

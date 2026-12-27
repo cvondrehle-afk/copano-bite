@@ -164,6 +164,28 @@ body.noscroll{overflow:hidden}
 .today{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .today h2{margin:0}.plan{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}.kv{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .linkish{background:none;border:0;padding:0;text-align:left;display:inline;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+.sw.depth{background:linear-gradient(90deg,#f6e7b0,#3fa0c4,#1a2358)}
+.cond.wide{grid-column:1 / -1}
+.depthbox{padding:8px 12px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+.depthkey{display:flex;font-family:var(--mono);color:var(--ink)}.depthkey span{flex:1;text-align:center;white-space:nowrap}.depthkey i{display:block;height:9px;margin-bottom:2px}.depthkey b{align-self:end;padding-left:4px}
+.depthbox p{margin:4px 0 0}.mapbox.fs .depthbox p{display:none}
+.leaflet-container .depthtile{image-rendering:auto}
+.pi.mine{border-color:#15803d}
+.als,.clist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.al{border-left:4px solid var(--good);padding-left:10px;font-size:.92rem}.al.adv{border-color:var(--hot)}.al.bite{border-color:var(--accent)}
+.today .k{color:var(--muted);font-size:.86rem;margin:0}
+.chip.main1{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.clist li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:.92rem}
+.clist img,.clist .noimg{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--bg);display:grid;place-items:center;font-size:24px}
+.clist .linkish{font-size:.8rem;min-height:40px}
+#catchDlg{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);width:min(440px,calc(100vw - 24px));padding:16px;max-height:92vh;overflow:auto}
+#catchDlg::backdrop{background:rgba(0,0,0,.5)}
+#catchForm{display:flex;flex-direction:column;gap:10px}#catchForm label{display:flex;flex-direction:column;gap:3px;font-size:.84rem;color:var(--muted)}
+#catchForm label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:1rem}#catchForm .ck input{width:22px;min-height:22px}
+#catchForm input,#catchForm select{font:inherit;font-size:16px;min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+#catchForm .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#catchForm .two>*{min-width:0}
+#cPrev{max-width:100%;max-height:110px;border-radius:8px;object-fit:contain}
+.verdict{border-radius:8px;padding:10px 12px;font-weight:600;border:1px solid var(--line)}.verdict.yes{border-color:#15803d;background:rgba(21,128,61,.14)}.verdict.no{border-color:var(--hot);color:var(--hot)}
 .guide{display:flex;flex-direction:column;gap:8px}.guide details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
 .guide summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:24px}.guide details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
 .guide ul,.guide ol{margin:0 0 12px;padding-left:20px}.guide li{margin:3px 0}
@@ -182,6 +204,8 @@ body.noscroll{overflow:hidden}
   <div class="conds" id="conds"></div>
   <button class="more" id="moreBtn" type="button" aria-expanded="false">Show tides, moon &amp; air temps</button>
   <div class="window" id="window"></div>
+  <div class="row"><button type="button" class="chip main1" id="logTop">＋ Log a catch</button></div>
+  <section class="today" id="alerts"></section>
   <section class="today" id="today"></section>
 
   <div class="filters">
@@ -199,11 +223,25 @@ body.noscroll{overflow:hidden}
         <input type="range" id="hour" min="0" max="23" step="1" value="12">
         <div id="hourLbl" class="hourLbl">Loading conditions…</div>
       </div>
+      <div class="depthbox" id="depthBox" hidden><div class="depthkey" id="depthKey"></div><p>Depth in feet at the time above, adjusted to the live water level. Tap the water for a reading. Based on surveys that are years to decades old, so it can be off by 2–3 ft. Not for navigation.</p></div>
       <div class="legend"><span><i style="background:var(--hot)"></i>Hot</span><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--fair)"></i>Fair</span><span><i style="background:var(--slow)"></i>Slow</span><span><i class="sw reef"></i>Oyster reef (TPWD/NOAA)</span><span><i class="sw grass"></i>Seagrass (NOAA 2012)</span><span><i class="sw" style="background:#fff;border:1px solid var(--line)"></i>Wind (blowing toward)</span><span><i class="sw" style="background:#22d3ee"></i>Tide flow (estimated)</span><span>⛵ ramp · ⚓ pier · 🎣 shore access · 🛶 paddling trail · 🦐 bait shop · 🏠 home (long-press to set)</span><span>Pinch to zoom · ⛶ for full screen · ☰ top-right switches chart/satellite</span></div>
     </div>
     <div class="list" id="list"></div>
   </div>
 
+  <section class="today" id="catches"></section>
+  <dialog id="catchDlg" aria-labelledby="catchH"><form id="catchForm">
+    <h2 id="catchH">Log a catch</h2>
+    <label>Photo<input type="file" id="cPhoto" accept="image/*"></label><img id="cPrev" alt="Your catch" hidden>
+    <div class="two"><label>Species<select id="cSpec"></select></label><label>Length (in)<input id="cLen" type="number" inputmode="decimal" min="1" max="100" step="0.25"></label></div>
+    <div id="cVerdict" class="verdict" role="status"></div>
+    <label class="ck"><input type="checkbox" id="cKept">I kept it</label>
+    <div><span id="cPos" class="k" role="status"></span><div class="row"><button type="button" class="chip" id="cHere">📍 My location</button><button type="button" class="chip" id="cMap">Center of map</button></div></div>
+    <div class="two"><label>When<input id="cWhen" type="datetime-local"></label><label>Bait<input id="cBait" maxlength="60" placeholder="Live shrimp"></label></div>
+    <label>Notes<input id="cNote" maxlength="200"></label>
+    <p id="cMsg" role="alert" style="margin:0"></p>
+    <div class="row"><button class="chip main1" type="submit">Save catch</button><button class="chip" type="button" id="cCancel">Cancel</button></div>
+  </form></dialog>
   <div class="tide">
     <h2 id="tideTitle">Tide</h2>
     <p class="sub">Predicted water level in feet. Teal line is the bays (Rockport), dashed is the pass (Port Aransas). The shaded band is the best window, and the grey areas are night.</p>
@@ -230,7 +268,8 @@ body.noscroll{overflow:hidden}
       <ul>
         <li>Each spot gets a late-November rating per species from its habitat (grass, reef, mud, channel, pass).</li>
         <li>Then it's adjusted for that day's wind speed and which shorelines take the wind, the post-front cold water, and how fronts move flounder through the passes.</li>
-        <li>Days 1–3 are reliable. A full build would add depth, seagrass and reef layers, plus your own catch log to tune the scoring.</li>
+        <li>Your logged catches raise a spot's score for that species when they were within a mile and at a similar time of year.</li>
+        <li>Days 1–3 are reliable. Later days depend on a wind forecast that often changes.</li>
       </ul>
     </div>
     <div class="note">
@@ -295,11 +334,16 @@ body.noscroll{overflow:hidden}
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="app.js?v=12"></script>
-<script src="live.js?v=12"></script>
-<script src="map.js?v=12"></script>
-<script src="places.js?v=12"></script>
-<script src="guide.js?v=13"></script>
-<script>init();loadWater();</script>
+<script src="db.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="live.js?v=14"></script>
+<script src="map.js?v=14"></script>
+<script src="depth.js?v=14"></script>
+<script src="places.js?v=14"></script>
+<script src="guide.js?v=14"></script>
+<script src="alerts.js?v=14"></script>
+<script src="alerts-ui.js?v=14"></script>
+<script src="catches.js?v=14"></script>
+<script>initAlerts();initCatches();init();loadWater();</script>
 </body>
 </html>

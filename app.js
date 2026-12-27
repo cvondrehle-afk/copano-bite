@@ -78,11 +78,12 @@ function score(sp,day,spec){
  }else if(spec==="red"&&sp.tags.includes("shallow")){s+=5;why.push("flats warming")}
  if(day.cloudy&&sp.tags.includes("shallow")&&spec==="red"){s-=3;why.push("clouds hurt sight-casting")}
  if(spec==="flo"&&sp.tags.some(t=>["pass","channel","dropoff"].includes(t))){s+=day.floBoost;if(day.floBoost>=8)why.push("fronts push flounder to passes")}
+ const cb=window.catchBoost?catchBoost(sp,day.iso,spec):null;if(cb&&cb.n){s+=cb.add;why.push(`you've logged ${cb.n} here around this time of year`)}
  return {pct:Math.max(5,Math.min(99,Math.round(s/48*100))),why};
 }
 const lvl=p=>p>=80?["Hot","var(--hot)"]:p>=62?["Good","var(--good)"]:p>=45?["Fair","var(--fair)"]:["Slow","var(--slow)"];
-const st={day:0,spec:"red",acc:new Set(Object.keys(ACCESS)),sel:null,reg:"all",lay:{reef:true,grass:true},base:"chart"};
-try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay=v.lay;if(v.base)st.base=v.base;if(v.acc&&v.acc.length)st.acc=new Set(v.acc);if(v.home)st.home=v.home}}catch(e){}
+const st={day:0,spec:"red",acc:new Set(Object.keys(ACCESS)),sel:null,reg:"all",lay:{reef:true,grass:true,depth:true},base:"chart"};
+try{const v=JSON.parse(localStorage.getItem("cbf")||"null");if(v){st.spec=v.spec||st.spec;if(v.reg&&REGIONS[v.reg])st.reg=v.reg;if(v.lay)st.lay={...st.lay,...v.lay};if(v.base)st.base=v.base;if(v.acc&&v.acc.length)st.acc=new Set(v.acc);if(v.home)st.home=v.home}}catch(e){}
 const save=()=>{try{localStorage.setItem("cbf",JSON.stringify({spec:st.spec,acc:[...st.acc],reg:st.reg,lay:st.lay,base:st.base,home:st.home||null}))}catch(e){}};
 const $=id=>document.getElementById(id);
 function renderTabs(){
@@ -93,7 +94,7 @@ function renderChips(){
  $("spRow").innerHTML=Object.entries(SPECIES).map(([k,v])=>`<button class="chip" id="sp-${k}" aria-pressed="${st.spec===k}" data-k="${k}">${v}${DAYS[st.day]&&regClosed(k,DAYS[st.day].iso)?" · closed":""}</button>`).join("");
  $("acRow").innerHTML=Object.entries(ACCESS).map(([k,v])=>`<button class="chip" id="ac-${k}" aria-pressed="${st.acc.has(k)}" data-k="${k}">${v}</button>`).join("");
  $("regRow").innerHTML=Object.entries(REGIONS).map(([k,v])=>`<button class="chip" id="rg-${k}" aria-pressed="${st.reg===k}" data-k="${k}">${v[0]}</button>`).join("");
- $("layRow").innerHTML=`<button class="chip" id="ly-reef" aria-pressed="${st.lay.reef}" data-k="reef"><i class="sw reef"></i>Oyster reefs</button><button class="chip" id="ly-grass" aria-pressed="${st.lay.grass}" data-k="grass"><i class="sw grass"></i>Seagrass</button>`;
+ $("layRow").innerHTML=`<button class="chip" id="ly-depth" aria-pressed="${st.lay.depth}" data-k="depth"><i class="sw depth"></i>Depth</button><button class="chip" id="ly-reef" aria-pressed="${st.lay.reef}" data-k="reef"><i class="sw reef"></i>Oyster reefs</button><button class="chip" id="ly-grass" aria-pressed="${st.lay.grass}" data-k="grass"><i class="sw grass"></i>Seagrass</button>`;
  $("regRow").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.reg=b.dataset.k;st.sel=null;save();render()});
  $("layRow").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.lay[k]=!st.lay[k];save();render()});
  $("spRow").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.spec=b.dataset.k;st.sel=null;save();render()});
@@ -101,7 +102,8 @@ function renderChips(){
 }
 function renderConds(d){
  const c=[["Wind",d.wind],["Air",d.air+" · "+d.sky],["Water temp",d.water],["Bay tide (Rockport)",d.tideBay],["Pass tide (Port A)",d.tidePass],["Moon",d.moon]];
- $("conds").innerHTML=c.map(([k,v],i)=>`<div class="cond${i===0||i===2?"":" x"}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+ const lt=st.day===0?levelTxt():null;if(lt)c.unshift(["Bay water level",lt.txt]);const top=lt?[0,1,3]:[0,2];
+ $("conds").innerHTML=c.map(([k,v],i)=>`<div class="cond${top.includes(i)?"":" x"}${lt&&!i?" wide":""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
  $("conds").classList.toggle("collapsed",!st.more);const mb=$("moreBtn");mb.setAttribute("aria-expanded",!!st.more);mb.textContent=st.more?"Hide tides, moon & air temps":"Show tides, moon & air temps";mb.onclick=()=>{st.more=!st.more;renderConds(d)};
  $("window").innerHTML=`<b>${d.windowT}</b><p style="margin:4px 0 0">${d.windowW}</p>`;
 }
@@ -112,7 +114,7 @@ function render(){
  const rankOf=new Map(shown.map((r,i)=>[r.s.id,i+1]));
  window.LAST={ranked,shown,d};
  if(window.mapRender)mapRender(ranked,rankOf,d);
- $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+(regClosed(st.spec,d.iso)?`<div class="closedbar">Flounder season is closed (Nov 1 – Dec 14). Spots are ranked for catch and release only.</div>`:"")+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}<p class="reg ${regClosed(st.spec,d.iso)?"closed":""}"><span class="k">Keep:</span> ${regClosed(st.spec,d.iso)?REGS[st.spec].closedTxt:REGS[st.spec].txt+"."} ${REGS[st.spec].tag}</p><p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
+ $("list").innerHTML=shown.length?`<h2>Top spots for ${SPECIES[st.spec].toLowerCase()} · ${d.name}</h2>`+(regClosed(st.spec,d.iso)?`<div class="closedbar">Flounder season is closed (Nov 1 – Dec 14). Spots are ranked for catch and release only.</div>`:"")+shown.map((r,i)=>{const [L,col]=lvl(r.pct);const open=st.sel?st.sel===r.s.id:i===0;return `<article class="spot ${st.sel===r.s.id?"sel":""}" id="spot-${r.s.id}" tabindex="0" data-id="${r.s.id}"><div class="rank" style="background:${col}">${i+1}</div><div style="min-width:0"><h3>${r.s.n}</h3><div class="meta"><span class="score" style="color:${col}">${L} · ${r.pct}</span>${r.s.acc.map(a=>`<span class="tag">${ACCESS[a]}</span>`).join("")}</div></div>${open?`<div class="detail"><p>${r.s.how}</p>${r.why.length?`<p><span class="k">Today:</span> ${r.why.join(", ")}.</p>`:""}${(x=>x?`<p><span class="k">Depth around here:</span> about ${x} ft at ${hourTxt(mapHour)}.</p>`:"")(depthAround(r.s.lat,r.s.lon))}<p class="reg ${regClosed(st.spec,d.iso)?"closed":""}"><span class="k">Keep:</span> ${regClosed(st.spec,d.iso)?REGS[st.spec].closedTxt:REGS[st.spec].txt+"."} ${REGS[st.spec].tag}</p><p><span class="k">Bait:</span> ${BAIT[st.spec]}</p><p><a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${r.s.lat},${r.s.lon}" target="_blank" rel="noopener">Directions</a></p></div>`:""}</article>`}).join(""):`<div class="empty">No spots match these access types. Turn on another access type above.</div>`;
  $("list").querySelectorAll(".spot").forEach(a=>{const f=()=>{st.sel=a.dataset.id;render()};a.onclick=f;a.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}}});
  renderTide(d);
  renderRegs(d);
