@@ -4,16 +4,6 @@ const SHELL=["./","index.html","manifest.json","icon-192.png","icon-512.png"];
 const TILE_HOSTS=["server.arcgisonline.com","gis.charttools.noaa.gov","cdnjs.cloudflare.com"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==TILES).map(k=>caches.delete(k)))));self.clients.claim()});
-self.addEventListener("fetch",e=>{
-  if(e.request.method!=="GET")return;
-  const u=new URL(e.request.url);
-  if(TILE_HOSTS.includes(u.hostname)||(u.origin===location.origin&&u.pathname.includes("/chart/"))){
-    e.respondWith(tile(e));
-    return;
-  }
-  if(u.origin!==location.origin)return;
-  e.respondWith(fetch(e.request.url,{cache:"no-cache"}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match("index.html"))));
-});
 // Saved tiles are used as is for a week, so a viewed area does not queue behind re-downloads.
 const TILE_AGE=7*864e5;
 async function tile(e){
@@ -24,3 +14,13 @@ async function tile(e){
   if(hit&&!retry){e.waitUntil(net.catch(()=>{}));return hit}
   return net.catch(err=>{if(hit)return hit;throw err});
 }
+self.addEventListener("fetch",e=>{
+  if(e.request.method!=="GET")return;
+  const u=new URL(e.request.url);
+  if(TILE_HOSTS.includes(u.hostname)||(u.origin===location.origin&&u.pathname.includes("/chart/"))){
+    e.respondWith(tile(e));
+    return;
+  }
+  if(u.origin!==location.origin)return;
+  e.respondWith(fetch(e.request.url,{cache:"no-cache"}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match("index.html"))));
+});
