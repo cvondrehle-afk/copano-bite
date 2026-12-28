@@ -36,6 +36,12 @@ function drawPlaces(){
 function setHome(lat,lon){st.home=[+lat.toFixed(5),+lon.toFixed(5)];save();drawHome();render()}
 function drawHome(){if(!LM)return;if(homeMarker){LM.removeLayer(homeMarker);homeMarker=null}
  if(st.home){homeMarker=L.marker(st.home,{icon:picon("🏠","home"),zIndexOffset:900,draggable:true}).bindTooltip("Home (drag to adjust)").addTo(LM);homeMarker.on("dragend",e=>{const p=e.target.getLatLng();setHome(p.lat,p.lng)})}}
+// A house link (…/#home=28.05,-97.05) presets the pin. The part after # never leaves the phone, so the address isn't in this public repo.
+function homeFromLink(){const m=/^#home=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(location.hash);if(!m)return;history.replaceState(null,"",location.pathname+location.search);
+ const la=+m[1],lo=+m[2];if(la>27&&la<29&&lo>-98&&lo<-96){st.home=[la,lo];save()}}
+homeFromLink();window.addEventListener("hashchange",()=>{const was=String(st.home);homeFromLink();if(String(st.home)!==was){drawHome();if(DAYS.length)render()}});
+const homeLink=()=>location.origin+location.pathname+"#home="+st.home.join(",");
+async function shareHome(){const u=homeLink();try{if(navigator.share){await navigator.share({title:"Copano Bite",url:u});return}await navigator.clipboard.writeText(u);$("homeMsg").textContent="Link copied. Anyone who opens it sees the house pin."}catch(e){if(e.name!=="AbortError")$("homeMsg").textContent=u}}
 function homeHooks(){if(!LM||LM.__homeHooked)return;LM.__homeHooked=true;
  LM.on("contextmenu",e=>{L.popup().setLatLng(e.latlng).setContent(`<button type="button" class="chip" id="sethome">🏠 Set home here</button>`).openOn(LM);setTimeout(()=>{const b=document.getElementById("sethome");if(b)b.onclick=()=>{LM.closePopup();setHome(e.latlng.lat,e.latlng.lng)}},0)});
  drawHome()}
