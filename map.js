@@ -15,10 +15,41 @@ const WINDPTS=[[28.16,-97.16],[28.12,-97.08],[28.08,-97.17],[28.06,-96.97],[27.9
 const CARD={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
 let LM=null,spotLayer,reefLayer,grassLayer,windLayer,flowLayer,lastReg=null,lastSel=null,mapHour=null,mapDay=null;
 
+// NOAA draws each chart tile on request and at random takes 40+ s. While waiting, Leaflet shows the previous zoom
+// stretched (blurry, doubled labels). So the app's area comes from saved tiles in chart/ (tools/build_chart.py), and
+// NOAA is asked live only outside it: few large tiles, two at a time, and again if one fails or stalls.
+const CHART_BOX=[[27.76,-97.32],[28.27,-96.78]],CHART_ZOOMS=[10,16];
+const CHART_URL="https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer";
+const TILE_WAIT=30000,TILE_TRIES=4,TILE_PARALLEL=2;
+const tileQueue=[];let tilesBusy=0;
+function nextTile(){while(tilesBusy<TILE_PARALLEL&&tileQueue.length)tileQueue.shift()()}
+function chartLayer(){
+ const Chart=L.TileLayer.WMS.extend({
+  createTile(coords,done){
+   const img=document.createElement("img");
+   if(coords.z>=CHART_ZOOMS[0]&&L.latLngBounds(CHART_BOX).contains(this._tileCoordsToBounds(coords))){img.cancel=()=>{};setTimeout(()=>done(null,img));return img}
+   const url=this.getTileUrl(coords);let n=0,timer,busy=false;
+   img.alt="";
+   const free=()=>{clearTimeout(timer);if(busy){busy=false;tilesBusy--;nextTile()}};
+   const queue=()=>{tileQueue.push(load);nextTile()};
+   // A new address each try: browsers join a repeat of the same address to the stalled request. sw.js drops "retry".
+   const load=()=>{busy=true;tilesBusy++;timer=setTimeout(failed,TILE_WAIT);img.src=n?url+"&retry="+n:url};
+   const failed=()=>{free();if(++n>=TILE_TRIES){img.onload=img.onerror=null;done(new Error("chart tile unavailable"),img)}else timer=setTimeout(queue,1000*n)};
+   img.onload=()=>{free();img.onload=img.onerror=null;done(null,img)};
+   img.onerror=failed;
+   img.cancel=()=>{img.onload=img.onerror=null;const i=tileQueue.indexOf(load);if(i>=0)tileQueue.splice(i,1);free()};
+   queue();return img;
+  }});
+ const live=new Chart(CHART_URL,{layers:"0,1,2,3,4,5,6,7",format:"image/png",transparent:false,version:"1.3.0",tileSize:1024,updateWhenIdle:true,updateWhenZooming:false,maxZoom:18,attribution:"Chart: NOAA ENC"});
+ live.on("tileunload tileabort",e=>e.tile.cancel());
+ const saved=L.tileLayer("chart/{z}/{x}/{y}.webp",{bounds:CHART_BOX,tileSize:512,minZoom:CHART_ZOOMS[0],maxNativeZoom:CHART_ZOOMS[1],maxZoom:18,zIndex:2});
+ return L.layerGroup([live,saved]);
+}
+
 function initMap(){
  if(LM||!window.L)return;
  LM=L.map("lmap",{zoomControl:true,attributionControl:true,tap:true}).fitBounds(BOUNDS.all);
- const chart=L.tileLayer.wms("https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer",{layers:"0,1,2,3,4,5,6,7",format:"image/png",transparent:false,version:"1.3.0",maxZoom:18,attribution:"Chart: NOAA ENC"});
+ const chart=chartLayer();
  const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Imagery: Esri"});
  (st.base==="sat"?sat:chart).addTo(LM);
  reefLayer=L.layerGroup();grassLayer=L.layerGroup();windLayer=L.layerGroup().addTo(LM);flowLayer=L.layerGroup().addTo(LM);spotLayer=L.layerGroup().addTo(LM);

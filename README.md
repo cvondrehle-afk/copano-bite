@@ -7,6 +7,7 @@ Installable web app (PWA) with a 7-day fishing forecast for Copano, Aransas and 
 - **Scoring:** each spot has a late-season rating per species, adjusted for wind exposure, post-front cold water, front timing for flounder, and cloud cover. See `score()` in `app.js`.
 
 ## Files
+- `chart/`: saved NOAA ENC chart tiles for the bays (zoom 10-16), because NOAA's live chart server is too slow and uneven. Rebuild them with `python3 tools/build_chart.py` to pick up new chart editions. Outside the area, the map asks NOAA live.
 - `index.html`: layout, styles, and the map (shorelines from OpenStreetMap)
 - `app.js`: spots, species, bait, scoring and rendering
 - `live.js`: data loader and day-by-day conditions
@@ -15,4 +16,4 @@ Installable web app (PWA) with a 7-day fishing forecast for Copano, Aransas and 
 ## Install on Android
 Open the site in Chrome, tap the menu, then **Install app** (or **Add to Home screen**).
 
-Map data © OpenStreetMap contributors. Tide and weather data from NOAA and the National Weather Service.
+Map data © OpenStreetMap contributors. Chart data from NOAA ENC, not for navigation. Tide and weather data from NOAA and the National Weather Service.
