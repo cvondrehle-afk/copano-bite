@@ -63,7 +63,7 @@ function initMap(){
  LM.addControl(new FS());
  LM.on("moveend",()=>drawFlows());
  loadHabitatGJ();
- homeHooks();loadPlaces();drawCatches();
+ homeHooks();loadPlaces();drawCatches();initTracksMap();
  $("hour").addEventListener("input",e=>{mapHour=+e.target.value;drawFlows()});
 }
 function toggleFS(){
