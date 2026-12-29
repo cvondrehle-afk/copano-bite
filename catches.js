@@ -40,13 +40,13 @@ async function saveCatch(e){e.preventDefault();const when=$("cWhen").value||nowL
  try{await DB.put("catches",c)}catch(err){$("cMsg").textContent="Couldn't save. Your phone may be out of space or in private browsing.";return}
  navigator.storage?.persist?.().catch(()=>{});$("catchDlg").close();await loadCatches()}
 async function loadCatches(){try{CATCHES=(await DB.all("catches")).sort((a,b)=>b.when.localeCompare(a.when))}catch(e){CATCHES=[]}
- renderCatches();drawCatches();if(DAYS.length)render()}
+ renderCatches();drawCatches();renderTrips();if(DAYS.length)render()}
 const catchLine=c=>`${LOG_SPECIES[c.spec]||"Fish"}${c.len?` · ${c.len} in`:""}`;
 function renderCatches(){const el=$("catches");photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];
  const url=b=>{const u=URL.createObjectURL(b);photoUrls.push(u);return u};
  const rows=CATCHES.slice(0,st.allC?1e9:5).map(c=>{const cd=c.cond||{},bits=[c.when.slice(5,10).replace("-","/")+" "+fmtT(c.when.slice(11)),c.kept?"kept":"released",c.bait,cd.wind,cd.water&&`water ${Math.round(cd.water)}°`].filter(Boolean).map(esc);
   return `<li>${c.photo?`<img src="${url(c.photo)}" alt="">`:`<span class="noimg">🐟</span>`}<div><b>${esc(catchLine(c))}</b><br><span class="k">${bits.join(" · ")}</span>${c.note?`<br>${esc(c.note)}`:""}</div><button type="button" class="linkish" data-del="${esc(c.id)}">Delete</button></li>`}).join("");
- el.innerHTML=`<h2>Catch log</h2><div class="row"><button type="button" class="chip main1" id="logBtn">＋ Log a catch</button>${CATCHES.length?`<button type="button" class="chip" id="expBtn">Back up</button>`:""}<button type="button" class="chip" id="impBtn">Restore</button><input type="file" id="impFile" accept="application/json,.json" hidden></div>
+ el.innerHTML=`<h2>Catch log</h2><div class="row"><button type="button" class="chip main1" id="logBtn">＋ Log a catch</button>${CATCHES.length||TRIPS.length?`<button type="button" class="chip" id="expBtn">Back up</button>`:""}<button type="button" class="chip" id="impBtn">Restore</button><input type="file" id="impFile" accept="application/json,.json" hidden></div>
  ${rows?`<ul class="clist">${rows}</ul>`:`<p class="k">Log a fish and the app checks it against the limits. Catches within a mile of a spot raise that spot's score for the same time of year.</p>`}${CATCHES.length>5?`<button type="button" class="linkish" id="allC">${st.allC?"Show fewer":`Show all ${CATCHES.length}`}</button>`:""}
  <p class="k" id="logMsg" role="status">Private: photos and pins stay on this phone. Clearing browser data erases them, so back up now and then.</p>`;
  $("logBtn").onclick=openCatch;$("impBtn").onclick=()=>$("impFile").click();$("impFile").onchange=e=>importLog(e.target.files[0]);
@@ -56,14 +56,15 @@ function drawCatches(){if(!LM)return;if(!catchLayer){catchLayer=L.layerGroup().a
  catchLayer.clearLayers();for(const c of CATCHES)if(c.lat!=null)L.marker([c.lat,c.lon],{icon:picon("🐟","mine")}).bindPopup(`<b>${esc(catchLine(c))}</b><br>${esc(c.iso)}${c.bait?" · "+esc(c.bait):""}`).addTo(catchLayer)}
 const toData=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
 async function exportLog(){const out=[];for(const c of CATCHES)out.push({...c,photo:c.photo?await toData(c.photo):null});
- const f=new File([JSON.stringify({app:"copano-bite",v:1,catches:out})],`copano-catches-${ymd(new Date())}.json`,{type:"application/json"});
- const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);$("logMsg").textContent="Backup saved to your downloads. It includes your GPS pins, so share it with care."}
-async function importLog(file){if(!file)return;let n=0;
+ const f=new File([JSON.stringify({app:"copano-bite",v:1,catches:out,trips:TRIPS})],`copano-catches-${ymd(new Date())}.json`,{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);$("logMsg").textContent="Backup saved to your downloads. It includes your GPS pins and trips, so share it with care."}
+async function importLog(file){if(!file)return;let n=0,nt=0;
  try{const d=JSON.parse(await file.text());if(d.app!=="copano-bite"||!Array.isArray(d.catches))throw 0;
   for(const c of d.catches){if(!c||typeof c.id!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(c.when)||!LOG_SPECIES[c.spec])continue;
    const num=v=>Number.isFinite(v)?v:null,photo=/^data:image\/jpeg;base64,/.test(c.photo||"")?await (await fetch(c.photo)).blob():null;
    await DB.put("catches",{id:c.id,spec:c.spec,len:num(c.len),kept:!!c.kept,when:c.when.slice(0,16),iso:c.when.slice(0,10),bait:String(c.bait||""),note:String(c.note||""),lat:num(c.lat),lon:num(c.lon),photo,cond:c.cond&&typeof c.cond==="object"?c.cond:null});n++}
-  await loadCatches();$("logMsg").textContent=`Restored ${n} catch${n===1?"":"es"}.`}
+  for(const x of Array.isArray(d.trips)?d.trips:[]){const t=cleanTrip(x);if(t&&t.id!==trip?.id){await DB.set("trip:"+t.id,t);nt++}}
+  await loadCatches();await loadTrips();$("logMsg").textContent=`Restored ${n} catch${n===1?"":"es"}${nt?` and ${nt} trip${nt===1?"":"s"}`:""}.`}
  catch(e){$("logMsg").textContent="That file isn't a Copano Bite backup."}}
 function initCatches(){
  for(const id of ["cSpec","cLen","cWhen"])$(id).addEventListener("input",catchVerdict);

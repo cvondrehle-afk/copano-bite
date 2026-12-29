@@ -186,6 +186,12 @@ body.noscroll{overflow:hidden}
 #catchForm .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#catchForm .two>*{min-width:0}
 #cPrev{max-width:100%;max-height:110px;border-radius:8px;object-fit:contain}
 .verdict{border-radius:8px;padding:10px 12px;font-weight:600;border:1px solid var(--line)}.verdict.yes{border-color:#15803d;background:rgba(21,128,61,.14)}.verdict.no{border-color:var(--hot);color:var(--hot)}
+.mapbox{scroll-margin-top:110px}
+.tripbar{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:.84rem}.tripbar>div{min-width:0}.tripbar .k{display:block;color:var(--muted);font-size:.78rem}.rec{color:#dc2626}
+.chip.stop1{background:#b91c1c;color:#fff;border-color:#b91c1c;font-weight:600}
+.locbtn{display:grid;place-items:center;padding:0}.locbtn.on{background:#1d6ff2;color:#fff}
+.me{position:relative;width:36px;height:36px}.me svg{position:absolute;inset:0;overflow:visible}.me i{position:absolute;left:10px;top:10px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:#1d6ff2;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.stopm{height:22px;border-radius:11px;background:#e11d8f;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);font:600 11px/18px var(--body);text-align:center;white-space:nowrap}
 .guide{display:flex;flex-direction:column;gap:8px}.guide details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
 .guide summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:24px}.guide details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
 .guide ul,.guide ol{margin:0 0 12px;padding-left:20px}.guide li{margin:3px 0}
@@ -204,7 +210,7 @@ body.noscroll{overflow:hidden}
   <div class="conds" id="conds"></div>
   <button class="more" id="moreBtn" type="button" aria-expanded="false">Show tides, moon &amp; air temps</button>
   <div class="window" id="window"></div>
-  <div class="row"><button type="button" class="chip main1" id="logTop">＋ Log a catch</button></div>
+  <div class="row"><button type="button" class="chip main1" id="logTop">＋ Log a catch</button><button type="button" class="chip" id="tripTop">● Start trip</button></div>
   <section class="today" id="alerts"></section>
   <section class="today" id="today"></section>
 
@@ -218,6 +224,7 @@ body.noscroll{overflow:hidden}
   <div class="main">
     <div class="mapbox">
       <div id="lmap" role="region" aria-label="Fishing map"></div>
+      <div class="tripbar" id="tripBar"></div>
       <div class="timebar">
         <label for="hour" class="tlbl">Time of day</label>
         <input type="range" id="hour" min="0" max="23" step="1" value="12">
@@ -229,6 +236,7 @@ body.noscroll{overflow:hidden}
     <div class="list" id="list"></div>
   </div>
 
+  <section class="today" id="trips"></section>
   <section class="today" id="catches"></section>
   <dialog id="catchDlg" aria-labelledby="catchH"><form id="catchForm">
     <h2 id="catchH">Log a catch</h2>
@@ -334,16 +342,17 @@ body.noscroll{overflow:hidden}
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="db.js?v=14"></script>
-<script src="app.js?v=14"></script>
-<script src="live.js?v=14"></script>
-<script src="map.js?v=14"></script>
-<script src="depth.js?v=14"></script>
-<script src="places.js?v=14"></script>
-<script src="guide.js?v=14"></script>
-<script src="alerts.js?v=14"></script>
-<script src="alerts-ui.js?v=14"></script>
-<script src="catches.js?v=14"></script>
-<script>initAlerts();initCatches();init();loadWater();</script>
+<script src="db.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="live.js?v=15"></script>
+<script src="map.js?v=15"></script>
+<script src="depth.js?v=15"></script>
+<script src="places.js?v=15"></script>
+<script src="guide.js?v=15"></script>
+<script src="alerts.js?v=15"></script>
+<script src="alerts-ui.js?v=15"></script>
+<script src="catches.js?v=15"></script>
+<script src="tracks.js?v=15"></script>
+<script>initAlerts();initCatches();initTracks();init();loadWater();</script>
 </body>
 </html>
